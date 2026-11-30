@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>House Model</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@400;600&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400&display=swap">
+<style>
+/* Layout: full-bleed 3D stage, one compact control card floating top-left, hint bar bottom. */
+:root {
+  --bg: #e9edf1; --sky-top: #cfdcea; --sky-bot: #eef2f5;
+  --panel: rgba(255,255,255,0.86); --fg: #1f2428; --muted: #5d666e;
+  --line: rgba(31,36,40,0.12); --accent: #3c5a73; --accent-fg: #ffffff;
+  --display: "Josefin Sans", "Futura", "Century Gothic", sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #15191d; --sky-top: #1d2833; --sky-bot: #11151a;
+  --panel: rgba(24,29,34,0.86); --fg: #e6e9ec; --muted: #98a2ab;
+  --line: rgba(230,233,236,0.14); --accent: #8fb3d1; --accent-fg: #10161c; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #15191d; --sky-top: #1d2833; --sky-bot: #11151a;
+  --panel: rgba(24,29,34,0.86); --fg: #e6e9ec; --muted: #98a2ab;
+  --line: rgba(230,233,236,0.14); --accent: #8fb3d1; --accent-fg: #10161c; color-scheme: dark }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); overflow: hidden; }
+#stage { position: fixed; inset: 0; background: linear-gradient(var(--sky-top), var(--sky-bot)); }
+#stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.card {
+  position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: max(12px, env(safe-area-inset-left, 0px));
+  width: min(300px, calc(100vw - 24px)); background: var(--panel); backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 10px;
+  padding: 14px 14px 12px; display: grid; gap: 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.08);
+}
+h1 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 22px; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1; }
+.meta { font-family: var(--mono); font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 6px; }
+.label { font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
+.views { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+button {
+  font: 500 12px/1 var(--body); color: var(--fg); background: transparent; border: 1px solid var(--line);
+  border-radius: 6px; padding: 7px 4px; cursor: pointer; transition: background .15s, border-color .15s;
+}
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; font-size: 13px; }
+.toggles label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+.toggles input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+details summary { list-style: none; cursor: pointer; }
+details summary::-webkit-details-marker { display: none; }
+.collapse { font-size: 11px; color: var(--muted); }
+.hint {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px;
+  font-size: 12px; color: var(--muted); white-space: nowrap; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis;
+}
+#err { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); }
+.hint .short { display: none; }
+@media (max-width: 520px) {
+  .hint .long { display: none; } .hint .short { display: inline; }
+  .card { width: calc(100vw - 24px); padding: 12px; gap: 10px; }
+  h1 { font-size: 18px; }
+}
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 2px 0 0; }
+.pieces { display: grid; gap: 5px; font-size: 12.5px; max-height: 32vh; overflow: auto; }
+.pieces label { display: grid; grid-template-columns: 15px 1fr auto; align-items: center; gap: 7px; cursor: pointer; }
+.pieces input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+.pieces .plate { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.sw { display: inline-flex; gap: 2px; margin-left: 4px; vertical-align: middle; }
+.sw i { width: 8px; height: 8px; border-radius: 2px; border: 1px solid var(--line); display: inline-block; }
+a.dl { display: block; text-align: center; font: 500 12px/1 var(--body); color: var(--accent-fg); background: var(--accent);
+  border-radius: 6px; padding: 9px 4px; text-decoration: none; }
+</style>
+</head><body>
+
+<div id="stage"></div>
+<div class="card" id="card">
+  <div>
+    <h1>House Model</h1>
+    <div class="meta" id="meta">Scale model · loading…</div>
+  </div>
+  <details open id="panel">
+    <summary class="collapse">Controls</summary>
+    <div style="display:grid; gap:12px; margin-top:8px">
+      <div>
+        <div class="label">Camera</div>
+        <div class="views" id="views"></div>
+      </div>
+      <div>
+        <div class="label">Show</div>
+        <div class="toggles" id="toggles"></div>
+      </div>
+      <div>
+        <div class="label"><label for="explode">Explode pieces</label></div>
+        <input type="range" id="explode" min="0" max="1" step="0.01" value="0">
+      </div>
+      <div>
+        <div class="label">Print pieces (A2L plate)</div>
+        <div class="pieces" id="pieces"></div>
+      </div>
+      <div style="display:flex; gap:6px">
+        <button id="spin" style="flex:1">Auto-rotate</button>
+        <button id="reset" style="flex:1">Reset view</button>
+      </div>
+      <a class="dl" href="prints/house_A2L_1-120.3mf" download>Download A2L project (.3mf)</a>
+    </div>
+  </details>
+</div>
+<div class="hint" id="hint"><span class="long">Drag to orbit · Right-drag or two fingers to pan · Scroll or pinch to zoom</span><span class="short">Drag to orbit · Pinch to zoom · Two fingers to pan</span></div>
+<div id="err" hidden>The 3D viewer couldn't start in this browser. WebGL may be turned off.</div>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/OrbitControls.js"></script>
+<script src="model.js"></script>
+<script>
+(function () {
+  if (!window.THREE || !THREE.OrbitControls) { document.getElementById("err").hidden = false; return; }
+  const stage = document.getElementById("stage");
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); }
+  catch (e) { document.getElementById("err").hidden = false; return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  stage.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38, 1, 1, 3000);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.maxPolarAngle = Math.PI * 0.495;
+  controls.minDistance = 15;
+  controls.maxDistance = 600;
+  controls.screenSpacePanning = true;
+
+  // light
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f7a, 0.75));
+  const sun = new THREE.DirectionalLight(0xfff4e0, 0.95);
+  sun.position.set(-70, 120, 60);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 10, far: 400 });
+  sun.shadow.bias = -0.0006;
+  scene.add(sun);
+
+  // model coords: x = north, y = west (toward alley), z = up  ->  three: rotateX(-90deg)
+  const LOOK = {
+    walls: { c: 0xeeede8, label: "Walls" },
+    roof:  { c: 0x2a2b2e, label: "Roofs", toggle: true },
+    solar: { c: 0x1e2b48, label: "Solar", toggle: true, metal: 0.4, rough: 0.35 },
+    details: { c: 0x232427, label: "Furniture & gates", toggle: true },
+    trim:  { c: 0x3a2f2b, label: "Trim" },
+    stone: { c: 0x7b6249, label: "Stone" },
+    site:  { c: 0xcbc8c0, label: "Hardscape" },
+    turf:  { c: 0x5c8a45, label: "Turf", toggle: true },
+    water: { c: 0x3f97cf, label: "Water", rough: 0.15, metal: 0.1 },
+  };
+  const b64 = (s, T) => { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); };
+  const layerMeshes = {};   // layer name -> [group, ...] across pieces
+  const pieceGroups = [];
+  const root = new THREE.Group();
+  const mats = {};
+  for (const name of Object.keys(LOOK)) {
+    const look = LOOK[name];
+    const m = new THREE.MeshStandardMaterial({ color: look.c, roughness: look.rough ?? 0.85, metalness: look.metal ?? 0, flatShading: true });
+    m.color.convertSRGBToLinear(); mats[name] = m;
+  }
+  for (const piece of MODEL.pieces) {
+    const pg = new THREE.Group(); pg.userData = piece;
+    for (const [name, d] of Object.entries(piece.layers)) {
+      let g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(b64(d.v, Float32Array), 3));
+      g.setIndex(new THREE.BufferAttribute(b64(d.i, Uint32Array), 1));
+      g.rotateX(-Math.PI / 2);
+      g = g.toNonIndexed(); g.computeVertexNormals();
+      const mesh = new THREE.Mesh(g, mats[name] || mats.walls);
+      mesh.castShadow = name !== "turf" && name !== "water" && name !== "site";
+      mesh.receiveShadow = true;
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(g, 28),
+        new THREE.LineBasicMaterial({ color: name === "walls" || name === "site" ? 0x9a9a94 : 0x111111, transparent: true, opacity: 0.35 }));
+      const grp = new THREE.Group(); grp.add(mesh); grp.add(edges); pg.add(grp);
+      (layerMeshes[name] ||= []).push(grp);
+    }
+    pieceGroups.push(pg); root.add(pg);
+  }
+  scene.add(root);
+
+  // ground plane + street names
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.ShadowMaterial({ opacity: 0.12 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -1.01; ground.receiveShadow = true; scene.add(ground);
+  const toThree = (x, y, z) => new THREE.Vector3(x - MODEL.center[0], z, -(y - MODEL.center[1]));
+  function streetLabel(text, pos, rotY) {
+    const c = document.createElement("canvas"); c.width = 1024; c.height = 128;
+    const ctx = c.getContext("2d");
+    ctx.font = "600 64px 'Josefin Sans', Futura, sans-serif"; ctx.fillStyle = "rgba(60,70,80,0.75)";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(text.toUpperCase().split("").join(" "), 512, 64);
+    const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(64, 8), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.rotation.z = rotY; m.position.copy(pos); scene.add(m);
+  }
+  streetLabel("Street", toThree(38, -46, -0.9), 0);
+  streetLabel("Side street", toThree(-35, -3, -0.9), -Math.PI / 2);
+
+  // camera presets, in model coords relative to the site center (x north, y west)
+  const c0 = MODEL.center;
+  const P = (dx, dy, z) => toThree(c0[0] + dx, c0[1] + dy, z);
+  const target = new THREE.Vector3(0, 6, 0);
+  const VIEWS = [
+    ["Front", P(0, -165, 42)], ["Back", P(0, 165, 42)], ["Top", P(0.01, -0.01, 230)],
+    ["Pool side", P(-175, 0, 45)], ["Garage side", P(175, 0, 45)], ["Corner", P(-105, -125, 85)],
+  ];
+  const viewsEl = document.getElementById("views");
+  let anim = null;
+  function fit(pos) {
+    const k = camera.aspect < 1 ? 1 + (1 - camera.aspect) * 1.6 : 1;
+    return pos.clone().sub(target).multiplyScalar(k).add(target);
+  }
+  function flyTo(pos) {
+    pos = fit(pos);
+    const from = camera.position.clone(), fromT = controls.target.clone(), t0 = performance.now();
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    anim = (now) => {
+      let k = reduce ? 1 : Math.min(1, (now - t0) / 900); k = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      camera.position.lerpVectors(from, pos, k); controls.target.lerpVectors(fromT, target, k);
+      if (k >= 1) anim = null;
+    };
+  }
+  VIEWS.forEach(([name, pos]) => {
+    const b = document.createElement("button"); b.textContent = name; b.id = "view-" + name.toLowerCase().replace(/\s/g, "-");
+    b.addEventListener("click", () => flyTo(pos)); viewsEl.appendChild(b);
+  });
+
+  const togglesEl = document.getElementById("toggles");
+  Object.entries(LOOK).filter(([, l]) => "toggle" in l).forEach(([name, l]) => {
+    const lab = document.createElement("label");
+    const inp = document.createElement("input"); inp.type = "checkbox"; inp.id = "show-" + name; inp.checked = true;
+    inp.addEventListener("change", () => { (layerMeshes[name] || []).forEach(g => { g.visible = inp.checked; }); });
+    const span = document.createElement("span"); span.textContent = l.label;
+    lab.append(inp, span); togglesEl.appendChild(lab);
+  });
+
+  const spinBtn = document.getElementById("spin");
+  spinBtn.addEventListener("click", () => { controls.autoRotate = !controls.autoRotate; spinBtn.classList.toggle("on", controls.autoRotate); });
+  controls.autoRotateSpeed = 0.8;
+  document.getElementById("reset").addEventListener("click", () => flyTo(VIEWS[5][1]));
+  controls.addEventListener("start", () => { anim = null; });
+
+  // exploded view: lift each tier so the pins and the stacking order show
+  const explodeEl = document.getElementById("explode");
+  const applyExplode = () => { const k = +explodeEl.value; pieceGroups.forEach(pg => { pg.position.y = pg.userData.tier * 16 * k; }); };
+  explodeEl.addEventListener("input", applyExplode);
+  const hex = n => MODEL.filaments[n - 1].hex;
+  const piecesEl = document.getElementById("pieces");
+  pieceGroups.forEach(pg => {
+    const p = pg.userData;
+    const lab = document.createElement("label");
+    const inp = document.createElement("input"); inp.type = "checkbox"; inp.checked = true;
+    inp.addEventListener("change", () => { pg.visible = inp.checked; });
+    const name = document.createElement("span"); name.textContent = p.label;
+    const sw = document.createElement("span"); sw.className = "sw";
+    [...new Set(Object.keys(p.layers).map(l => MODEL.layer_filament[l]))].forEach(n => {
+      const i = document.createElement("i"); i.style.background = hex(n); i.title = MODEL.filaments[n - 1].name; sw.appendChild(i); });
+    name.appendChild(sw);
+    const plate = document.createElement("span"); plate.className = "plate"; plate.textContent = `P${p.plate} · ${p.size_mm[0]}×${p.size_mm[1]}×${p.size_mm[2]}`;
+    lab.title = p.blurb; lab.append(inp, name, plate); piecesEl.appendChild(lab);
+  });
+
+  const [w, d, h] = MODEL.size_mm;
+  document.getElementById("meta").textContent = `1:${MODEL.scale} · prints ${w} × ${d} × ${h} mm`;
+  if (window.innerWidth < 520) document.getElementById("panel").open = false;
+
+    function resize() {
+    const r = stage.getBoundingClientRect();
+    renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height);
+    camera.fov = camera.aspect < 0.8 ? 55 : 38; camera.updateProjectionMatrix();
+  }
+  window.addEventListener("resize", resize); resize();
+  camera.position.copy(fit(VIEWS[5][1])); controls.target.copy(target);
+  renderer.setAnimationLoop((now) => { if (anim) anim(now); controls.update(); renderer.render(scene, camera); });
+})();
+</script>
+
+</body></html>
