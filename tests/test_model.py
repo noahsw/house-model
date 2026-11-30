@@ -185,6 +185,7 @@ def test_committed_outputs_are_current(B, tmp_path):
 # file doesn't publish them either. Add one with: python3 -c "import hashlib;print(hashlib.sha256(b'word').hexdigest()[:16])"
 BANNED = {"4811d0a5bec0aad6", "b82e723b46132337", "04a8708c3a481ced", "cf3a3bbe331c3950", "3dbcbd972542e821"}
 SKIP = re.compile(r"^(lib/|model\.js$|prints/)")
+LOCAL_PATH = "/" + "Users" + "/"   # split so this file doesn't match itself
 
 
 def _words(text):
@@ -199,7 +200,7 @@ def test_no_private_words_in_tracked_files():
         with open(os.path.join(ROOT, f), errors="ignore") as fh:
             text = fh.read()
         assert not (_words(text) & BANNED), f"{f} contains a banned (private) word"
-        assert "/Users/" not in text, f"{f} contains a local path"
+        assert LOCAL_PATH not in text, f"{f} contains a local path"
 
 
 def test_no_private_words_in_3mf_metadata(project_3mf):
@@ -209,4 +210,4 @@ def test_no_private_words_in_3mf_metadata(project_3mf):
                 continue   # vertex coordinates only
             text = z.read(name).decode(errors="ignore")
             assert not (_words(text) & BANNED), f"3MF {name} contains a banned (private) word"
-            assert "/Users/" not in text
+            assert LOCAL_PATH not in text
