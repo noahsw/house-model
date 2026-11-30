@@ -9,8 +9,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VOL_EPS = 1e-4   # ft^3 (~0.001 mm^3 at 1:120): "touching" rather than "overlapping"
 
 # Down-facing area (mm^2) off the bed that each piece may have. These are small window-head
-# bridges and sub-mm trim ledges that print fine without supports. Raise one only on purpose.
-OVERHANG_BUDGET = {"site": 250, "ground": 450, "upper": 400, "roof": 50, "tower_cap": 20, "pergola": 20}
+# bridges (1 mm deep recesses) and sub-mm trim ledges that print fine without supports.
+# Raise one only on purpose.
+OVERHANG_BUDGET = {"site": 50, "ground": 350, "upper": 750, "roof": 50, "tower_cap": 20, "pergola": 20, "umbrella": 10}
+WALL_OVERHANG_BUDGET = 40       # pillar caps overhang the pillar by 0.6 mm
+FURNITURE_OVERHANG_BUDGET = 60  # the dining tabletop overhangs its pedestal by 1.5 mm
+DETAIL_MAX_HEIGHT_MM = 1.5      # glue-on details are flat tiles
+STRUCTURAL = list(OVERHANG_BUDGET)
 
 
 def solids(m):
@@ -18,42 +23,70 @@ def solids(m):
 
 
 # ---------------------------------------------------------------- pieces
+def _keys(prefix):
+    import build
+    return [k for k in build.pieces if k.startswith(prefix)]
+
+
 def test_expected_pieces(B):
-    assert set(B.pieces) == set(OVERHANG_BUDGET)
+    assert set(STRUCTURAL) <= set(B.pieces)
+    assert len(_keys("wall_")) == len(B.H.WALLS)
+    assert set(B.pieces) == set(STRUCTURAL) | set(_keys("wall_")) | set(_keys("furn_")) | set(_keys("detail_"))
 
 
-@pytest.mark.parametrize("key", list(OVERHANG_BUDGET))
-def test_piece_is_one_solid(B, key):
+def test_every_piece_is_one_solid(B):
     """A second solid means something floats (it would print as loose spaghetti)."""
-    assert len(solids(B.solid(B.pieces[key]))) == 1
+    bad = [k for k, p in B.pieces.items() if len([c for c in B.print_solid(p).decompose() if c.volume() > 1e-5]) != 1]
+    assert not bad, f"not one solid: {bad}"
 
 
-@pytest.mark.parametrize("key", list(OVERHANG_BUDGET))
+@pytest.mark.parametrize("key", STRUCTURAL)
 def test_piece_overhang_within_budget(B, key):
     area = B.overhang_report(key, B.pieces[key])
     assert area <= OVERHANG_BUDGET[key], f"{key}: {area:.0f} mm2 of overhang (budget {OVERHANG_BUDGET[key]})"
 
 
-@pytest.mark.parametrize("key", list(OVERHANG_BUDGET))
-def test_piece_layers_are_disjoint(B, key):
+def test_walls_overhang_within_budget(B):
+    for k in _keys("wall_"):
+        area = B.overhang_report(k, B.pieces[k])
+        assert area <= WALL_OVERHANG_BUDGET, f"{B.pieces[k]['label']}: {area:.0f} mm2 of overhang"
+
+
+def test_furniture_overhang_within_budget(B):
+    for k in _keys("furn_"):
+        area = B.overhang_report(k, B.pieces[k])
+        assert area <= FURNITURE_OVERHANG_BUDGET, f"{B.pieces[k]['label']}: {area:.0f} mm2 of overhang"
+
+
+def test_details_print_flat(B):
+    for k in _keys("detail_"):
+        p = B.pieces[k]
+        h = B.size_mm(p)[2]
+        assert h <= DETAIL_MAX_HEIGHT_MM, f"{p['label']} is {h:.2f} mm tall; should lie flat"
+        assert B.overhang_report(k, p) < 1, f"{p['label']} has overhang"
+
+
+def test_piece_layers_are_disjoint(B):
     """Two colours claiming the same volume makes the slicer pick one arbitrarily."""
-    layers = list(B.pieces[key]["layers"].items())
-    for i, (a, ma) in enumerate(layers):
-        for b, mb in layers[i + 1:]:
-            assert (ma ^ mb).volume() < VOL_EPS, f"{key}: {a} and {b} overlap"
+    for key, p in B.pieces.items():
+        layers = list(p["layers"].items())
+        for i, (a, ma) in enumerate(layers):
+            for b, mb in layers[i + 1:]:
+                assert (ma ^ mb).volume() < VOL_EPS, f"{key}: {a} and {b} overlap"
 
 
-@pytest.mark.parametrize("key", list(OVERHANG_BUDGET))
-def test_piece_fits_a2l(B, key):
-    w, d, h = B.size_mm(B.pieces[key])
-    assert w <= B.BED[0] and d <= B.BED[1] and h <= 325
+def test_every_piece_fits_a2l(B):
+    for k, p in B.pieces.items():
+        w, d, h = B.size_mm(p)
+        assert w <= B.BED[0] and d <= B.BED[1] and h <= 325, k
 
 
 # ---------------------------------------------------------------- plates
 PRIME_TOWER_KEEPOUT = (60, 70)   # mm around the prime tower position (35 mm wide + purge depth + margin)
+PLATES = [1, 2, 3, 4, 5]
 
 
-@pytest.mark.parametrize("plate", [1, 2, 3])
+@pytest.mark.parametrize("plate", PLATES)
 def test_plate_layout(B, plate):
     keys = [k for k, p in B.pieces.items() if p["plate"] == plate]
     assert keys
@@ -71,7 +104,7 @@ def test_plate_layout(B, plate):
             assert apart, f"plate {plate}: {a[0]} overlaps {b[0]}"
 
 
-@pytest.mark.parametrize("plate", [1, 2, 3])
+@pytest.mark.parametrize("plate", PLATES)
 def test_plate_fits_ams_lite(B, plate):
     used = {B.LAYER_FILAMENT[l] for p in B.pieces.values() if p["plate"] == plate for l in p["layers"]}
     assert len(used) <= 4, f"plate {plate} needs {len(used)} filaments; AMS Lite holds 4"
@@ -119,6 +152,69 @@ def test_pergola_sockets_fit_posts(B, H):
         assert (perg ^ post_top).volume() < VOL_EPS
 
 
+def _assembled(B, keys):
+    return B.U([B.solid(B.pieces[k]) for k in keys])
+
+
+def test_dropins_seat_in_their_pockets(B):
+    """Walls, furniture, gates and posts reach into their pocket in the base and touch nothing in it."""
+    site = B.solid(B.pieces["site"])
+    assert len(B.dropins) == len(_keys("wall_")) + len(_keys("furn_"))
+    for key, foot, z0, depth in B.dropins:
+        p = B.pieces[key]; w = B.solid(p)
+        assert abs(w.bounding_box()[2] - (z0 - depth)) < 1e-6, f"{p['label']} doesn't reach into its pocket"
+        assert (w ^ site).volume() < VOL_EPS, f"{p['label']} collides with the base"
+        floor = (w ^ B.box(-1e3, -1e3, -1e3, 1e3, 1e3, z0)).translate([0, 0, -0.05])
+        assert (floor ^ site).volume() > 0, f"{p['label']} has no pocket floor under it"
+
+
+def test_base_prints_without_furniture_black(B):
+    """Black on the base is only the asphalt strip (the bottom layers), not furniture all the way up."""
+    site = B.pieces["site"]["layers"]
+    assert "details" not in site
+    assert site["street"].bounding_box()[5] <= B.H.STREET_Z + 1e-6
+
+
+def test_umbrella_stands_on_dining_table(B):
+    umb = B.solid(B.pieces["umbrella"])
+    furniture = _assembled(B, _keys("furn_"))
+    assert (umb ^ furniture).volume() < VOL_EPS
+    assert (umb.translate([0, 0, -0.05]) ^ furniture).volume() > 0, "umbrella isn't standing on the table"
+
+
+def test_details_fit_and_touch_their_hosts(B):
+    """Glue-on parts don't collide with the printed model, and each one sits against something to glue to."""
+    hosts = _assembled(B, STRUCTURAL + _keys("wall_") + _keys("furn_"))
+    keys = _keys("detail_")
+    details = {k: B.solid(B.pieces[k]) for k in keys}
+    everything = B.U(list(details.values()))          # all 57 at once: a few booleans instead of hundreds
+    if (everything ^ hosts).volume() >= VOL_EPS:
+        bad = [B.pieces[k]["label"] for k, d in details.items() if (d ^ hosts).volume() >= VOL_EPS]
+        pytest.fail(f"collide with the model: {bad}")
+    boxes = {k: np.array(d.bounding_box()) for k, d in details.items()}
+    touched = set()
+    for a in range(3):
+        for s in (1, -1):
+            v = np.eye(3)[a] * s * 0.05
+            for c in (everything.translate(list(v)) ^ hosts).decompose():
+                cb = np.array(c.bounding_box()); mid = (cb[:3] + cb[3:]) / 2 - v
+                touched |= {k for k, b in boxes.items() if np.all(mid >= b[:3] - 1e-3) and np.all(mid <= b[3:] + 1e-3)}
+    # touching panels merge into one contact region, so confirm the rest one by one before failing
+    def touches(d):
+        b = d.bounding_box()
+        near = hosts ^ B.box(b[0] - 0.2, b[1] - 0.2, b[2] - 0.2, b[3] + 0.2, b[4] + 0.2, b[5] + 0.2)
+        return any((d.translate(list(np.eye(3)[a] * s * 0.05)) ^ near).volume() > 0 for a in range(3) for s in (1, -1))
+    floating = [B.pieces[k]["label"] for k in keys if k not in touched and not touches(details[k])]
+    assert not floating, f"nothing to glue these to: {floating}"
+
+
+def test_window_glass_fits_recesses(B):
+    """Every pane of glass has a tile, and tiles are smaller than their openings (they drop in)."""
+    tiles = _assembled(B, [k for k in _keys("detail_") if "trim" in B.pieces[k]["layers"]])
+    for g in B.H.glass:
+        assert (g ^ tiles).volume() > 0.5 * g.volume(), "a window has no glass tile"
+
+
 # ---------------------------------------------------------------- scene sanity
 def test_patio_furniture_does_not_collide(H):
     items = {"sectional": H.sectional, "armchair": H.patio_armchair, "fire pit": H.patio_firepit,
@@ -160,7 +256,7 @@ def test_3mf_structure(B, project_3mf):
         cfg = ET.fromstring(z.read("Metadata/model_settings.config"))
         settings = json.loads(z.read("Metadata/project_settings.config"))
     n = len(B.FILAMENTS)
-    assert len(cfg.findall("plate")) == 3
+    assert len(cfg.findall("plate")) == 5
     assert len(cfg.findall("object")) == len(B.pieces)
     for part in cfg.iter("part"):
         ext = int(part.find("metadata[@key='extruder']").get("value"))
@@ -168,8 +264,12 @@ def test_3mf_structure(B, project_3mf):
     assert settings["printer_settings_id"] == "Bambu Lab A2L 0.4 nozzle"
     assert len(settings["filament_colour"]) == n
     assert len(settings["flush_volumes_matrix"]) == n * n   # Bambu refuses to export G-code otherwise
-    assert len(settings["wipe_tower_x"]) == len(settings["wipe_tower_y"]) == 3
+    assert len(settings["wipe_tower_x"]) == len(settings["wipe_tower_y"]) == 5
     assert settings["enable_support"] == "0"
+    assert settings["filament_self_index"] == [str(i + 1) for i in range(n)]   # duplicates crash Bambu Studio
+    # the A2L's own start/end G-code (not the generic Bambu template the profiles inherit from)
+    assert "A2L start gcode" in settings["machine_start_gcode"]
+    assert "A2L end gcode" in settings["machine_end_gcode"]
 
 
 def test_committed_outputs_are_current(B, tmp_path):

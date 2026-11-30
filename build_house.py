@@ -121,7 +121,7 @@ opening("y", -12, 1, 70.0, 86.0, 0.0, 6.4, has_glass=False)   # garage door (fro
 opening("y", 3, 1, 2.0, 6.0, 0.8, 7.0)
 # west / alley side (side-yard photos, Oct 2026), listed south -> north.
 # Every window has a heavy dark wood-grain frame proud of the stucco.
-def west_frame(u0, u1, z0, z1, w=0.4, t=0.15):
+def west_frame(u0, u1, z0, z1, w=0.4, t=0.25):   # t: proud of the stucco (0.6 mm: sturdy enough to glue on)
     return box(u0 - w, BACK - 0.3, z0 - w, u1 + w, BACK + t, z1 + w) - box(u0, BACK - 1, z0, u1, BACK + 1, z1)
 WEST_GROUND = [
     (3.6, 5.4, 4.0, 6.6),       # small single window near the pool end
@@ -146,9 +146,9 @@ for u0, u1, z0, z1 in WEST_GROUND + WEST_UPPER:
 GROUP3 = [(36.0, 39.0), (40.2, 42.4), (43.6, 45.8)]
 for u0, u1 in GROUP3:
     opening("y", BACK, -1, u0, u1, 2.6, 6.9)
-west_frames.append(box(35.6, BACK, 2.2, 46.2, BACK + 0.15, 7.3) - box(36.0, BACK - 1, 2.6, 45.8, BACK + 1, 6.9))
-west_frames += [box(u1, BACK, 2.6, u1 + 0.35, BACK + 0.15, 6.9) for u0, u1 in GROUP3[:2]]
-west_frames += [box(u0 - 0.35, BACK, 2.6, u0, BACK + 0.15, 6.9) for u0, u1 in GROUP3[1:]]
+west_frames.append(box(35.6, BACK, 2.2, 46.2, BACK + 0.25, 7.3) - box(36.0, BACK - 1, 2.6, 45.8, BACK + 1, 6.9))
+west_frames += [box(u1, BACK, 2.6, u1 + 0.35, BACK + 0.25, 6.9) for u0, u1 in GROUP3[:2]]
+west_frames += [box(u0 - 0.35, BACK, 2.6, u0, BACK + 0.25, 6.9) for u0, u1 in GROUP3[1:]]
 # shallow round-topped recess around the upper window
 cuts.append(box(21.4, BACK - 0.25, 12.0, 25.2, BACK + 0.1, 18.0))
 # south / side-street side
@@ -215,7 +215,7 @@ trim = U([
 ] + glass + west_frames)
 
 # ================= stone wainscot =================
-stone = U([
+STONE_PARTS = [   # each prints as a flat glue-on panel (listed in priority order where they overlap)
     box(0.1, -13.3, 0, 21.2, -12.9, 2.3),         # one straight wainscot from the south corner to the entry alcove
     box(27.0, -13.2, 0, 39.2, -12.8, 3.4),        # tower base
     box(58.6, -13.75, 0, 67.0, -13.35, 7.0) - box(62.4, -14, 3.0, 64.0, -13, 6.3),   # bump-out face
@@ -225,11 +225,21 @@ stone = U([
         - U([box(u0, -13, z0 if z0 > 0 else -1, u1, -11, z1) for u0, u1, z0, z1 in PERGOLA_OPENINGS]),
     box(86.0, -12.2, 0, 87.6, -11.8, 6.4),        # stone pier right of the garage door
     box(67.0, -12.2, 0, 70.0, -11.8, 6.4),        # stone strip left of the garage door
-])
+]
+stone = U(STONE_PARTS)
 
 # ================= site =================
-X0, X1, Y0, Y1 = -22.6, 99.6, -34, BACK + 6.2     # side-street wall .. north fence; street .. alley wall
-base = box(X0, Y0, -1.0, X1, Y1, 0)
+X0, X1, Y0, Y1 = -22.6, 99.6, -34, BACK + 6.2     # side-street wall .. north fence; sidewalk edge .. alley wall
+# street edge in front of the lot: sidewalk (Y0..-30), parkway, curb, gutter, then a strip of asphalt
+PARKWAY_Y, CURB_Y, GUTTER_Y, STREET_Y = -40.0, -40.5, -42.0, -54.0
+STREET_Z = -0.5                                    # 6 in curb reveal
+base = box(X0, CURB_Y, -1.0, X1, Y1, 0) + box(X0, STREET_Y, -1.0, X1, CURB_Y, STREET_Z)
+asphalt = box(X0, STREET_Y, STREET_Z - 0.25, X1, GUTTER_Y, STREET_Z)
+DRIVE_X = (67.0, 88.0)
+# driveway apron ramps down through the parkway to a curb cut at the gutter
+apron = Manifold.batch_hull([box(DRIVE_X[0], Y0 - 0.05, -1, DRIVE_X[1], Y0, 0),
+                             box(DRIVE_X[0], CURB_Y, -1, DRIVE_X[1], CURB_Y + 0.05, STREET_Z)])
+base = base - box(DRIVE_X[0], CURB_Y, -0.9, DRIVE_X[1], Y0, 0.1) + apron
 
 # pool yard (south side, along the side street): coping 3 ft from the house and 3 ft from the side-street wall
 POOL = (-17.2, -10, -4.2, 22)                     # x0, y0, x1, y1 (water)
@@ -363,26 +373,30 @@ yard_turf = box(-21.4, -11.8, -0.4, 0, BACK + 5.5, 0) \
 north_turf = box(89.6, -29.3, -0.4, 99.0, -12.3, 0)                       # turf yard next to the driveway
 side_turf = box(97.0, -11.6, -0.4, 99.0, BACK + 5.5, 0)                    # strip along the north fence
 patio_turf = box(67.0, BACK + 3.0, -0.4, 97.0, BACK + 5.5, 0)              # strip along the west wall
-lawn = front_lawn + yard_turf + lounge_turf + north_turf + side_turf + patio_turf + terrace_turf + step_patch_turf
+parkway = box(X0, PARKWAY_Y, -0.4, X1, Y0, 0) - box(DRIVE_X[0], -60, -1, DRIVE_X[1], 0, 1)
+lawn = parkway + front_lawn + yard_turf + lounge_turf + north_turf + side_turf + patio_turf + terrace_turf + step_patch_turf
 base = base - lawn - pool_cut
 
 WY = BACK + 5.5                                                           # alley wall inner face
-walls = U([
-    box(FP[0], -30, 0, -1, -29.3, 5.0),                                   # lounge wall on the street (to the curve)
-    curved_wall,                                                          # curved corner wall behind the couch
-    box(-1, -30, 0, 20.15, -29.3, 3.5), box(27.75, -30, 0, 65.6, -29.3, 3.5),  # street wall, gate on the door
-    box(66.4, -30, 0, 67.0, -19.8, 3.5),                                  # wall between front yard and driveway
-    box(66.1, -19.8, 0, 67.3, -18.2, 4.8),                                # side-gate pillar, street side
-    box(66.1, -15.0, 0, 67.3, -13.5, 4.8),                                # side-gate pillar, house side
-    box(-1.35, -18.6, 0, 0.1, -17.8, 5.6),                                # lounge-gate pillar (street side)
-    box(-1.35, -14.1, 0, 0.1, -13.0, 5.6),                                # lounge-gate pillar (house side, against the house corner)
-    box(89.6, -30, 0, 99.0, -29.3, 3.0),                                  # low wall in front of the north turf yard
-    box(-1, -30, 0, -0.3, -18.6, 5.0),                                    # divider: front yard | lounge
-    box(-22.6, FP[1], 0, -21.9, Y1, 5.0),                                 # side-street wall (from the curve)
-    box(-22.6, WY, 0, 99.6, Y1, 5.0),                                     # alley wall (west)
-    box(99.0, -30, 0, 99.6, Y1, 5.0),                                     # north fence wall
-    box(95.5, -12.3, 0, 99.0, -11.6, 5.0),                                # side-yard wall beside the gate
-])
+# Perimeter walls print as separate white pieces that drop into grooves in the base (so the base can
+# print in gray). Each entry is one piece; caps go with the pillar they sit on.
+WALLS = [
+    ("alley wall", box(-22.6, WY, 0, 99.6, Y1, 5.0)),
+    ("north fence", box(99.0, -30, 0, 99.6, WY, 5.0)),
+    ("side-street wall", box(-22.6, FP[1], 0, -21.9, WY, 5.0)),
+    ("curved corner wall", curved_wall),
+    ("lounge wall", box(FP[0], -30, 0, -1, -29.3, 5.0) + box(-1, -30, 0, -0.3, -18.6, 5.0)),   # + divider: front yard | lounge
+    ("street wall, south", box(-0.3, -30, 0, 20.15, -29.3, 3.5) + box(20.15, -30.5, 0, 22.15, -28.8, 4.8)),
+    ("street wall, middle", box(25.75, -30.5, 0, 27.75, -28.8, 4.8) + box(27.75, -30, 0, 65.6, -29.3, 3.5)
+                            + box(65.6, -30.5, 0, 67.2, -28.8, 4.8)),
+    ("driveway divider wall", box(66.4, -28.8, 0, 67.0, -19.8, 3.5) + box(66.1, -19.8, 0, 67.3, -18.2, 4.8)),
+    ("side-gate pillar", box(66.1, -15.0, 0, 67.3, -13.5, 4.8)),
+    ("lounge-gate pillar, street side", box(-1.35, -18.6, 0, 0.1, -17.8, 5.6)),
+    ("lounge-gate pillar, house side", box(-1.35, -14.1, 0, 0.1, -13.0, 5.6)),
+    ("north yard wall", box(88.0, -30.5, 0, 89.6, -28.8, 4.8) + box(89.6, -30, 0, 99.0, -29.3, 3.0)),
+    ("side-yard wall", box(95.5, -12.3, 0, 99.0, -11.6, 5.0)),
+]
+walls = U([w for _, w in WALLS])
 PILLARS = [(20.15, 2.0), (25.75, 2.0), (65.6, 1.6), (88.0, 1.6)]   # gate pair (centered on door), driveway pair
 pillars = U([box(x, -30.5, 0, x + w, -28.8, 4.8) for x, w in PILLARS])
 caps = U([box(x - 0.25, -30.75, 4.8, x + w + 0.25, -28.55, 5.2) for x, w in PILLARS]
@@ -391,7 +405,7 @@ gate = U([box(22.15, -29.95, 0, 25.75, -29.35, 5.0),                    # arched
           box(-0.95, -17.8, 0, -0.35, -14.1, 5.0),                     # lounge gate
           box(66.4, -18.2, 0, 67.0, -15.0, 5.0),                       # side gate from the pergola yard to the driveway
           box(92.0, -12.3, 0, 95.5, -11.7, 5.5)])                    # side-yard gate by the garage
-driveway = box(67.0, -34, -0.3, 88.0, -12, 0.0)   # flush with the sidewalk
+driveway = box(DRIVE_X[0], Y0, -0.3, DRIVE_X[1], -12, 0.0)   # flush with the sidewalk
 
 # ================= layers (render colors), split into house and site =================
 # Every layer is disjoint. House layers print as the ground-floor / second-floor / roof pieces;
@@ -403,12 +417,17 @@ house_stone = stone - house_roof - house_trim
 house_stucco = body - house_roof - house_trim - house_stone - house_solar
 house_all = house_stucco + house_trim + house_stone + house_roof + house_solar
 
-site_walls = (walls + pillars) - house_all
-site_details = (caps + gate + furniture + appliances + patio_furniture + bbq_doors + pergola_posts) - house_all
+site_walls = (walls + pillars) - house_all          # printed as WALLS pieces, not with the base
+site_caps = caps
+site_details = (gate + furniture + appliances + patio_furniture + bbq_doors + pergola_posts) - house_all - site_walls - caps
 site_turf = lawn
 site_water = water
+site_street = asphalt
 site_hardscape = (base + driveway + coping + coping_steps + spa_wall + lounge + lounge_steps + firepit + kitchen
-                  + bbq + patio_firepit + umbrella) - house_all - site_walls - site_details - site_turf - site_water
+                  + bbq + patio_firepit) - house_all - site_walls - site_details - site_turf - site_water - site_street
 
 HOUSE_LAYERS = {"walls": house_stucco, "trim": house_trim, "stone": house_stone, "roof": house_roof, "solar": house_solar}
-SITE_LAYERS = {"walls": site_walls, "details": site_details, "site": site_hardscape, "turf": site_turf, "water": site_water}
+# The base prints gray/green/blue (+ the black asphalt strip at the bottom). Furniture, gates and pergola
+# posts (site_details) print separately in black and drop into pockets; the off-white umbrella prints
+# separately and glues onto the dining table.
+SITE_LAYERS = {"site": site_hardscape, "turf": site_turf, "water": site_water, "street": site_street}

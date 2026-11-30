@@ -157,7 +157,13 @@ a.dl { display: block; text-align: center; font: 500 12px/1 var(--body); color: 
     site:  { c: 0xcbc8c0, label: "Hardscape" },
     turf:  { c: 0x5c8a45, label: "Turf", toggle: true },
     water: { c: 0x3f97cf, label: "Water", rough: 0.15, metal: 0.1 },
+    street: { c: 0x1e1f22, label: "Street" },
   };
+  // show the colours that will actually print: each layer takes its filament's colour
+  for (const [name, look] of Object.entries(LOOK)) {
+    const n = MODEL.layer_filament[name];
+    if (n) look.c = parseInt(MODEL.filaments[n - 1].hex.slice(1), 16);
+  }
   const b64 = (s, T) => { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); };
   const layerMeshes = {};   // layer name -> [group, ...] across pieces
   const pieceGroups = [];
@@ -192,16 +198,16 @@ a.dl { display: block; text-align: center; font: 500 12px/1 var(--body); color: 
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.ShadowMaterial({ opacity: 0.12 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -1.01; ground.receiveShadow = true; scene.add(ground);
   const toThree = (x, y, z) => new THREE.Vector3(x - MODEL.center[0], z, -(y - MODEL.center[1]));
-  function streetLabel(text, pos, rotY) {
+  function streetLabel(text, pos, rotY, fill = "rgba(60,70,80,0.75)") {
     const c = document.createElement("canvas"); c.width = 1024; c.height = 128;
     const ctx = c.getContext("2d");
-    ctx.font = "600 64px 'Josefin Sans', Futura, sans-serif"; ctx.fillStyle = "rgba(60,70,80,0.75)";
+    ctx.font = "600 64px 'Josefin Sans', Futura, sans-serif"; ctx.fillStyle = fill;
     ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(text.toUpperCase().split("").join(" "), 512, 64);
     const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(64, 8), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; m.rotation.z = rotY; m.position.copy(pos); scene.add(m);
   }
-  streetLabel("Street", toThree(38, -46, -0.9), 0);
+  streetLabel("Street", toThree(38, MODEL.street_y, MODEL.street_z + 0.02), 0, "rgba(235,235,230,0.55)");
   streetLabel("Side street", toThree(-35, -3, -0.9), -Math.PI / 2);
 
   // camera presets, in model coords relative to the site center (x north, y west)
@@ -254,19 +260,24 @@ a.dl { display: block; text-align: center; font: 500 12px/1 var(--body); color: 
   explodeEl.addEventListener("input", applyExplode);
   const hex = n => MODEL.filaments[n - 1].hex;
   const piecesEl = document.getElementById("pieces");
-  pieceGroups.forEach(pg => {
-    const p = pg.userData;
+  // one row per piece group (the 57 glue-on details and 13 perimeter walls collapse into a row each)
+  const rows = new Map();
+  pieceGroups.forEach(pg => { const g = pg.userData.group; if (!rows.has(g)) rows.set(g, []); rows.get(g).push(pg); });
+  for (const [group, pgs] of rows) {
+    const p = pgs[0].userData;
     const lab = document.createElement("label");
     const inp = document.createElement("input"); inp.type = "checkbox"; inp.checked = true;
-    inp.addEventListener("change", () => { pg.visible = inp.checked; });
-    const name = document.createElement("span"); name.textContent = p.label;
+    inp.addEventListener("change", () => { pgs.forEach(pg => { pg.visible = inp.checked; }); });
+    const name = document.createElement("span"); name.textContent = pgs.length > 1 ? `${group} (${pgs.length})` : group;
     const sw = document.createElement("span"); sw.className = "sw";
-    [...new Set(Object.keys(p.layers).map(l => MODEL.layer_filament[l]))].forEach(n => {
+    [...new Set(pgs.flatMap(pg => Object.keys(pg.userData.layers)).map(l => MODEL.layer_filament[l]))].forEach(n => {
       const i = document.createElement("i"); i.style.background = hex(n); i.title = MODEL.filaments[n - 1].name; sw.appendChild(i); });
     name.appendChild(sw);
-    const plate = document.createElement("span"); plate.className = "plate"; plate.textContent = `P${p.plate} · ${p.size_mm[0]}×${p.size_mm[1]}×${p.size_mm[2]}`;
-    lab.title = p.blurb; lab.append(inp, name, plate); piecesEl.appendChild(lab);
-  });
+    const plate = document.createElement("span"); plate.className = "plate";
+    plate.textContent = pgs.length > 1 ? `P${p.plate}` : `P${p.plate} · ${p.size_mm[0]}×${p.size_mm[1]}×${p.size_mm[2]}`;
+    lab.title = pgs.length > 1 ? (p.plate === 4 ? "Print flat on plate 4, then glue on." : p.blurb) : p.blurb;
+    lab.append(inp, name, plate); piecesEl.appendChild(lab);
+  }
 
   const [w, d, h] = MODEL.size_mm;
   document.getElementById("meta").textContent = `1:${MODEL.scale} · prints ${w} × ${d} × ${h} mm`;

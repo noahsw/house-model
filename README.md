@@ -34,35 +34,45 @@ If Bambu Studio is installed, `tests/test_bambu_slice.py` also slices all three 
 
 ## Pieces and plates (A2L, 330 x 320 mm)
 
-The model is split so that every piece prints flat-side-down, upright, with **supports off**. Bambu Studio slices all three plates without generating any support. Here's how the overhangs were removed:
+Every piece prints upright or flat-side-down, with **supports off**. Bambu Studio slices all 5 plates without generating any support.
 
-- Roofs are separate pieces. Hip roofs have flat soffits, so they sit flat on the bed.
-- The gutter-line lean-to roofs have boxed (flat) soffits, so they print flat on the bed as part of the second floor.
-- The pergola roof prints as its own flat slab.
-- The house is cut at the gutter line (7.1 ft), so the kitchen and entry alcoves print open-topped.
+- **Roofs:** separate pieces with flat soffits. The gutter-line lean-tos have boxed soffits, so they print flat on the bed as part of the second floor.
+- **Gutter-line cut:** the house is cut at 7.1 ft, so the kitchen and entry alcoves print open-topped.
+- **Drop-in pieces:** the perimeter walls (white), the furniture, gates and pergola posts (black) all print separately. Each drops into a pocket in the base shaped like its own footprint (0.8 mm deep for walls, 0.5 mm for the rest), so it lands exactly where it belongs. That keeps the base to gray, green and blue, plus black for the asphalt strip at the very bottom.
+- **Umbrella:** the off-white umbrella prints on its own and glues onto the dining table.
+- **Glue-on details:** window glass, west-side window frames, wood ledges, the stone wainscot, the solar panels, and the appliance fronts and BBQ doors print flat on their own plate and glue on.
 
-| Plate | Pieces | Filaments (AMS Lite slots) | Approx. time @ 0.12 mm |
-|---|---|---|---|
-| 1 | Site base (310 x 163), pergola top, tower cap | White, Black, Green, Blue | 14 h |
-| 2 | Ground floor (234 x 96) | White, Tan (stone), Dark brown (trim) | 13 h |
-| 3 | Second floor + low roofs (244 x 103), main roof (185 x 99) | White, Black, Dark brown, Navy (solar) | 21 h |
+| Plate | Pieces | Filaments (AMS Lite) | ~Time @ 0.12 mm | Swaps |
+|---|---|---|---|---|
+| 1 | Site base incl. street edge (310 x 214) | Warm gray, Green, Blue, Black | 7.3 h | 69 |
+| 2 | Ground floor, 13 perimeter walls, umbrella | White, Black, Dark brown | 9.1 h | 27 |
+| 3 | Second floor + low roofs | White, Black, Dark brown | 11.8 h | 119 |
+| 4 | 62 glue-on details | Black, Tan, Dark brown, Navy | 0.9 h | 15 |
+| 5 | Main roof, tower cap, pergola top, 18 furniture pieces, 4 gates, 2 posts | Black only | 3.5 h | 0 |
 
-The project defines 7 filaments, and each plate uses at most 4. Before printing each plate, load those spools and map them in the print dialog. If you don't own tan, dark brown or navy, map those filaments to black or anything close. For a faster print, switch the process to 0.16 mm. Expect about 760 g of filament including purge, mostly white.
+The total is about 33 h and 535 g, against 25 h and 421 g for a single-colour print. The original one-piece-per-floor version took 49 h and 757 g, with 1,047 colour swaps.
 
 ## Assembly
 
-The pieces stack in this order. Pins on the lower piece fit holes in the upper one, so each joint only goes together one way. Use CA glue or a thin PLA-safe glue.
-
-1. **Site base** on the table.
-2. **Ground floor** onto the base: 5 pins inside the house footprint.
+1. **Perimeter walls, gates, furniture and pergola posts** drop into their pockets in the base. Each pocket fits only its own piece. Glue them in place.
+2. **Ground floor** onto the base: 5 pins.
 3. **Second floor + low roofs** onto the ground floor: 5 pins.
 4. **Main roof** drops over the stair tower and chimney (0.2 mm clearance), plus 3 pins.
 5. **Tower cap** on the tower: 2 pins.
-6. **Pergola top**: sockets slide over the two pergola posts, and the back edge butts against the second-floor wall.
+6. **Pergola top**: sockets slide over the two posts, and the back edge butts against the second-floor wall.
+7. **Umbrella** glues onto the center of the dining table.
+8. **Glue-on details** (tweezers and a little CA):
+   - **Window glass:** each tile drops into its recess with 0.1 mm clearance per side.
+   - **West-side frames:** they go around the west windows.
+   - **Wood ledges:** they sit on top of the stone wainscots.
+   - **Stone panels:** they go against the walls, bottom edge on the base.
+   - **Appliance fronts and BBQ doors:** on the outdoor kitchen counters and the patio BBQ.
+   - **Solar panels:** on the west and south roof slopes.
 
-The viewer's *Explode pieces* slider shows this stack.
+   Turn on *Explode pieces* in the viewer and hide groups to see where each part goes.
+9. **Trees and succulents:** add bought architectural model trees (1:100–1:150).
 
 ## Notes
 
 - Units in `build_house.py` are feet. +x runs north (toward the garage), -y points toward the street, and z is up.
-- `bambu/A2L_project_settings.config` holds A2L 0.4 nozzle + 0.12 mm High Quality + PLA Basic, flattened from Bambu Studio 2.9's system profiles. To regenerate it, use `bambu/resolve_profiles.py` and the Bambu Studio CLI.
+- `bambu/A2L_project_settings.config` holds A2L 0.4 nozzle + 0.12 mm High Quality + PLA Basic, flattened from Bambu Studio 2.9's system profiles. To regenerate it, flatten the profiles with `bambu/resolve_profiles.py`, have the Bambu Studio CLI export any model with them and 8 filaments (`--export-3mf`), and copy that file's `Metadata/project_settings.config`. A test checks that the A2L's own start G-code is present.
