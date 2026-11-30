@@ -50,6 +50,10 @@ button.on { background: var(--accent); color: var(--accent-fg); border-color: va
 details summary { list-style: none; cursor: pointer; }
 details summary::-webkit-details-marker { display: none; }
 .collapse { font-size: 11px; color: var(--muted); }
+.label.row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.allnone { display: inline-flex; gap: 2px; text-transform: none; letter-spacing: 0; }
+.allnone button { padding: 3px 7px; font-size: 11px; color: var(--muted); }
+.allnone button:hover { color: var(--fg); }
 .hint {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px;
@@ -88,7 +92,7 @@ a.dl { display: block; text-align: center; font: 500 12px/1 var(--body); color: 
         <div class="views" id="views"></div>
       </div>
       <div>
-        <div class="label">Show</div>
+        <div class="label row"><span>Show</span><span class="allnone" data-for="toggles"><button type="button" data-all="1">All</button><button type="button" data-all="0">None</button></span></div>
         <div class="toggles" id="toggles"></div>
       </div>
       <div>
@@ -96,7 +100,7 @@ a.dl { display: block; text-align: center; font: 500 12px/1 var(--body); color: 
         <input type="range" id="explode" min="0" max="1" step="0.01" value="0">
       </div>
       <div>
-        <div class="label">Print pieces (A2L plate)</div>
+        <div class="label row"><span>Print pieces (A2L plate)</span><span class="allnone" data-for="pieces"><button type="button" data-all="1">All</button><button type="button" data-all="0">None</button></span></div>
         <div class="pieces" id="pieces"></div>
       </div>
       <div style="display:flex; gap:6px">
@@ -278,6 +282,15 @@ a.dl { display: block; text-align: center; font: 500 12px/1 var(--body); color: 
     lab.title = pgs.length > 1 ? (p.plate === 4 ? "Print flat on plate 4, then glue on." : p.blurb) : p.blurb;
     lab.append(inp, name, plate); piecesEl.appendChild(lab);
   }
+
+  // All / None: set every checkbox in the list and fire its change handler
+  document.querySelectorAll(".allnone").forEach(el => el.addEventListener("click", e => {
+    const b = e.target.closest("button[data-all]"); if (!b) return;
+    document.getElementById(el.dataset.for).querySelectorAll("input[type=checkbox]").forEach(inp => {
+      const on = b.dataset.all === "1";
+      if (inp.checked !== on) { inp.checked = on; inp.dispatchEvent(new Event("change")); }
+    });
+  }));
 
   const [w, d, h] = MODEL.size_mm;
   document.getElementById("meta").textContent = `1:${MODEL.scale} · prints ${w} × ${d} × ${h} mm`;

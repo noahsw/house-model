@@ -104,7 +104,7 @@ def opening(axis, face, inward, u0, u1, z0, z1, r=0.4, has_glass=True):
         glass.append(slab(axis, face + inward * (r - 0.25), face + inward * r, u0, u1, z0, z1))
 
 # east / street front
-opening("y", -13, 1, 9.5, 17.0, 2.7, 6.8)            # living room, 4 panes (sits on the stone ledge)
+opening("y", -13, 1, 9.5, 17.0, 2.65, 6.8)           # living room, 4 panes (sill sits right on the stone ledge)
 opening("y", -10, 1, 21.2, 26.7, 0.0, EAVE1, r=2.0)    # front double doors, left of the tower
 cuts.append(box(21.2, -13.1, 0, 26.7, -9.9, EAVE1))   # open entry alcove in front of the doors (wall came forward to -13)
 opening("y", -13, 1, 30.3, 35.9, 7.5, 21.0, r=0.5)   # tower window
@@ -112,31 +112,33 @@ opening("y", -7, 1, 8.5, 18.0, 13.5, 17.0)           # upper ribbon over living 
 cuts.append(box(20.0, -7.1, FLOOR2 + 0.8, 27.2, -5.6, H_UP))   # recessed panel above the front door (photo)
 opening("y", -9, 1, 44.0, 50.0, 13.5, 17.0)          # upper ribbon right of tower
 # wall under the pergola (photo): swinging french doors, 4 casement windows, TV in the right corner, small window
-PERGOLA_OPENINGS = [(43.0, 48.5, 0.0, 7.0), (49.6, 57.6, 2.2, 6.7)]   # french doors; 4 casements (4th behind the TV)
+PERGOLA_OPENINGS = [(43.0, 48.5, 0.0, 7.0), (49.6, 57.6, 2.2, 6.8)]   # french doors; 4 casements (4th behind the TV)
 for u0, u1, z0, z1 in PERGOLA_OPENINGS:
     opening("y", -12, 1, u0, u1, z0, z1)
 opening("y", -13.5, 1, 62.4, 64.0, 3.0, 6.3)        # small window on the bump-out face
 opening("y", -12, 1, 70.0, 86.0, 0.0, 6.4, has_glass=False)   # garage door (frosted glass, frame grid below)
 # kitchen alcove side wall
-opening("y", 3, 1, 2.0, 6.0, 0.8, 7.0)
+opening("y", 3, 1, 2.0, 6.0, 0.8, 6.8)
 # west / alley side (side-yard photos, Oct 2026), listed south -> north.
 # Every window has a heavy dark wood-grain frame proud of the stucco.
+# Heads line up across the house: ground-floor windows at WIN_HEAD1, upper windows at WIN_HEAD2.
+WIN_HEAD1, WIN_HEAD2, WIN_SILL2 = 6.8, 17.0, 13.0
 def west_frame(u0, u1, z0, z1, w=0.4, t=0.25):   # t: proud of the stucco (0.6 mm: sturdy enough to glue on)
     return box(u0 - w, BACK - 0.3, z0 - w, u1 + w, BACK + t, z1 + w) - box(u0, BACK - 1, z0, u1, BACK + 1, z1)
 WEST_GROUND = [
-    (3.6, 5.4, 4.0, 6.6),       # small single window near the pool end
-    (8.0, 15.0, 2.6, 6.9),      # 3-pane casement group
-    (23.0, 28.5, 2.6, 6.9),     # 2-pane window (electrical panels sit between these two)
-    (61.6, 62.9, 1.2, 6.7),     # pair of narrow tall windows at the patio end
-    (63.7, 65.0, 1.2, 6.7),
+    (3.6, 5.4, 4.2, WIN_HEAD1),     # small single window near the pool end
+    (8.0, 15.0, 2.6, WIN_HEAD1),    # 3-pane casement group
+    (23.0, 28.5, 2.6, WIN_HEAD1),   # 2-pane window (electrical panels sit between these two)
+    (61.6, 62.9, 1.2, WIN_HEAD1),   # pair of narrow tall windows at the patio end
+    (63.7, 65.0, 1.2, WIN_HEAD1),
 ]
 WEST_UPPER = [
-    (12.0, 14.4, 13.0, 17.0),   # casement beside the balcony
-    (22.0, 24.6, 12.6, 16.8),   # window in the round-topped recess
-    (33.0, 35.4, 13.0, 17.0),   # casement
-    (44.0, 48.6, 12.6, 17.1),   # 2-pane window
-    (55.6, 56.9, 13.0, 17.3),   # narrow
-    (63.4, 64.7, 13.0, 17.3),   # narrow, near the north corner
+    (12.0, 14.4, WIN_SILL2, WIN_HEAD2),   # casement beside the balcony
+    (22.0, 24.6, WIN_SILL2, WIN_HEAD2),   # window in the round-topped recess (centred in it)
+    (33.0, 35.4, WIN_SILL2, WIN_HEAD2),   # casement
+    (44.0, 48.6, WIN_SILL2, WIN_HEAD2),   # 2-pane window
+    (55.6, 56.9, WIN_SILL2, WIN_HEAD2),   # narrow
+    (63.4, 64.7, WIN_SILL2, WIN_HEAD2),   # narrow, near the north corner
 ]
 west_frames = []
 for u0, u1, z0, z1 in WEST_GROUND + WEST_UPPER:
@@ -145,10 +147,10 @@ for u0, u1, z0, z1 in WEST_GROUND + WEST_UPPER:
 # one long frame holding three windows separated by stucco panels
 GROUP3 = [(36.0, 39.0), (40.2, 42.4), (43.6, 45.8)]
 for u0, u1 in GROUP3:
-    opening("y", BACK, -1, u0, u1, 2.6, 6.9)
-west_frames.append(box(35.6, BACK, 2.2, 46.2, BACK + 0.25, 7.3) - box(36.0, BACK - 1, 2.6, 45.8, BACK + 1, 6.9))
-west_frames += [box(u1, BACK, 2.6, u1 + 0.35, BACK + 0.25, 6.9) for u0, u1 in GROUP3[:2]]
-west_frames += [box(u0 - 0.35, BACK, 2.6, u0, BACK + 0.25, 6.9) for u0, u1 in GROUP3[1:]]
+    opening("y", BACK, -1, u0, u1, 2.6, WIN_HEAD1)
+west_frames.append(box(35.6, BACK, 2.2, 46.2, BACK + 0.25, WIN_HEAD1 + 0.4) - box(36.0, BACK - 1, 2.6, 45.8, BACK + 1, WIN_HEAD1))
+west_frames += [box(u1, BACK, 2.6, u1 + 0.35, BACK + 0.25, WIN_HEAD1) for u0, u1 in GROUP3[:2]]
+west_frames += [box(u0 - 0.35, BACK, 2.6, u0, BACK + 0.25, WIN_HEAD1) for u0, u1 in GROUP3[1:]]
 # shallow round-topped recess around the upper window
 cuts.append(box(21.4, BACK - 0.25, 12.0, 25.2, BACK + 0.1, 18.0))
 # south / side-street side
@@ -158,7 +160,7 @@ opening("x", 9, 1, 11.0, 17.0, FLOOR2 + 0.3, 17.5)   # balcony doors
 opening("x", 9, 1, 19.5, 22.0, 13.0, 17.0)           # balcony window
 opening("x", 6, 1, -4.0, -1.0, 13.5, 17.0)           # upper window east of the chimney
 # north face of the rear section (onto the NW patio)
-opening("x", 67, -1, 12.5, 22.5, 0.0, 7.5)           # bifold doors
+opening("x", 67, -1, 12.5, 22.5, 0.0, 7.0)           # bifold doors (head matches the french doors)
 opening("x", 67, -1, 16.5, 19.5, 13.5, 17.0)         # upper window
 glass += [box(x - 0.2, -11.85, 0, x + 0.2, -11.6, 6.4) for x in (70.2, 74, 78, 82, 85.8)]
 glass += [box(70, -11.85, z - 0.2, 86, -11.6, z + 0.2) for z in (1.6, 3.2, 4.8, 6.2)]
