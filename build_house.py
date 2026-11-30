@@ -329,7 +329,8 @@ hood = box(KX - 0.25, -5.75, CT + 1.0, KX, -1.25, EAVE1)   # hangs on the alcove
 bbq = box(73, 10, 0, 87, 12.3, 3.0) - box(78.5, 9.9, -1, 81.5, 12.4, 4)
 grill = box(78.6, 10.2, 0, 81.4, 12.2, 3.9)
 bbq_doors = box(74.5, 12.3, 0.6, 77, 12.45, 2.4) + box(83, 12.3, 0.6, 85.5, 12.45, 2.4)
-patio_firepit = Manifold.cylinder(1.3, 1.1, 1.1, 32).translate([76.0, 19.0, 0])
+PATIO_FIREPIT = (76.0, 19.0)
+patio_firepit = Manifold.cylinder(1.3, 1.1, 1.1, 32).translate([*PATIO_FIREPIT, 0])
 # closed patio umbrella: an open canopy would be a disc on a hair-thin pole (unprintable)
 umbrella = Manifold.cylinder(1.6, 0.4, 0.4, 24).translate([90.0, 21.75, 2.5]) \
            + Manifold.cylinder(5.4, 0.62, 0.12, 24).translate([90.0, 21.75, 4.1])
@@ -344,14 +345,14 @@ dining = U([box(88.9, 19.2, 0, 91.1, 24.3, 2.2), box(TBL[0], TBL[1], 2.2, TBL[2]
            + [dining_chair(87.6, y, (-1, 0)) for y in (19.7, 21.75, 23.8)]
            + [dining_chair(92.4, y, (1, 0)) for y in (19.7, 21.75, 23.8)]
            + [dining_chair(90.0, 17.7, (0, -1)), dining_chair(90.0, 25.8, (0, 1))])
-patio_furniture = U([
-    box(79.0, 14.5, 0, 81.5, 24.5, 1.4), box(80.8, 14.5, 0, 81.5, 24.5, 2.6), # sectional, long leg (back to the north)
-    box(73.0, 22.0, 0, 79.0, 24.5, 1.4), box(73.0, 23.8, 0, 80.8, 24.5, 2.6), # sectional, short leg (back to the west; runs into the corner seat)
-    # armchair across the fire pit from the sectional's inside corner (79, 22), angled to face that corner
-    armchair(76.0 - 4.5 * math.sqrt(0.5), 19.0 - 4.5 * math.sqrt(0.5), 135),
-    dining,
-    grill,
+SECTIONAL_CORNER = (79.0, 22.0)   # inside corner of the L
+sectional = U([
+    box(79.0, 14.5, 0, 81.5, 24.5, 1.4), box(80.8, 14.5, 0, 81.5, 24.5, 2.6), # long leg (back to the north)
+    box(73.0, 22.0, 0, 79.0, 24.5, 1.4), box(73.0, 23.8, 0, 80.8, 24.5, 2.6), # short leg (back to the west; runs into the corner seat)
 ])
+# armchair across the fire pit from the sectional's inside corner, angled to face that corner
+patio_armchair = armchair(PATIO_FIREPIT[0] - 4.5 * math.sqrt(0.5), PATIO_FIREPIT[1] - 4.5 * math.sqrt(0.5), 135)
+patio_furniture = U([sectional, patio_armchair, dining, grill])
 
 # turf
 front_lawn = (box(-0.3, -29.3, -0.4, 27.0, -10.2, 0) + box(27.0, -29.3, -0.4, 39.2, -13.2, 0)

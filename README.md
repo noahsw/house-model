@@ -15,6 +15,23 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 `build.py` prints a per-piece report showing size, down-facing overhang area, and that each piece is one solid. Edit measurements in `build_house.py`, rerun the build, and commit the regenerated `prints/*.3mf` and `model.js` with your change.
 
+## Tests
+
+```bash
+.venv/bin/pytest
+```
+
+The suite takes about 15 s. It checks that:
+
+- each piece is one solid, fits the A2L, and stays within its overhang budget;
+- colours never overlap inside a piece, and each plate uses at most 4 filaments (AMS Lite);
+- every pin has a matching hole, the roof clears the tower and chimney, and the pergola sockets fit the posts;
+- patio furniture doesn't collide, and the armchair faces the sectional's corner;
+- the 3MF is well formed and `model.js` isn't stale;
+- no private words (stored as hashes) or local paths appear in tracked files.
+
+If Bambu Studio is installed, `tests/test_bambu_slice.py` also slices all three plates with the real CLI and fails if any support is generated. CI runs everything except the slice.
+
 ## Pieces and plates (A2L, 330 x 320 mm)
 
 The model is split so that every piece prints flat-side-down, upright, with **supports off**. Bambu Studio slices all three plates without generating any support. Here's how the overhangs were removed:

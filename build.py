@@ -95,7 +95,9 @@ def add_pins(lower, upper, z, pts, layer_lo="walls", layer_up="walls"):
         hole_zone = cyl(x, y, z, HOLE_D + ft(0.6), HOLE_R + ft(0.6))  # upper piece must be solid around the hole
         if not (contained(s_lo, seat) and contained(s_up, hole_zone)):
             print(f"  ! skipped pin {lower}->{upper} at ({x}, {y})"); continue
-        lo["layers"][layer_lo] = lo["layers"][layer_lo] + cyl(x, y, z - 0.01, PIN_H + 0.01, PIN_R)
+        pin = cyl(x, y, z - 0.01, PIN_H + 0.01, PIN_R)
+        for k in lo["layers"]:     # the pin belongs to one colour only (e.g. the tower's trim band is under one)
+            lo["layers"][k] = lo["layers"][k] + pin if k == layer_lo else lo["layers"][k] - pin
         for k in up["layers"]:
             up["layers"][k] = up["layers"][k] - cyl(x, y, z - 0.05, HOLE_D + 0.05, HOLE_R)
         placed.append((x, y))
