@@ -346,8 +346,9 @@ dining = U([box(88.9, 19.2, 0, 91.1, 24.3, 2.2), box(TBL[0], TBL[1], 2.2, TBL[2]
            + [dining_chair(90.0, 17.7, (0, -1)), dining_chair(90.0, 25.8, (0, 1))])
 patio_furniture = U([
     box(79.0, 14.5, 0, 81.5, 24.5, 1.4), box(80.8, 14.5, 0, 81.5, 24.5, 2.6), # sectional, long leg (back to the north)
-    box(73.0, 22.0, 0, 79.0, 24.5, 1.4), box(73.0, 23.8, 0, 79.0, 24.5, 2.6), # sectional, short leg (back to the west)
-    armchair(71.8, 18.6, 90),                                                 # armchair by the house, facing the fire pit
+    box(73.0, 22.0, 0, 79.0, 24.5, 1.4), box(73.0, 23.8, 0, 80.8, 24.5, 2.6), # sectional, short leg (back to the west; runs into the corner seat)
+    # armchair across the fire pit from the sectional's inside corner (79, 22), angled to face that corner
+    armchair(76.0 - 4.5 * math.sqrt(0.5), 19.0 - 4.5 * math.sqrt(0.5), 135),
     dining,
     grill,
 ])
