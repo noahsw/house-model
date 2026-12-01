@@ -21,6 +21,9 @@ H_UP = 19.5             # second-floor eave
 H_TOWER = 26.5          # stair tower eave (clears the main ridge, per front photos)
 BACK = 24.0             # west (back) wall: -12 + 36 measured depth
 NORTH = 92.0            # garage north wall: 92 ft measured length
+# Window heights line up across the house (fewer odd heights, fewer filament swaps):
+# ground-floor windows top out at WIN_HEAD1; upper windows and doors run WIN_SILL2 -> WIN_HEAD2.
+WIN_HEAD1, WIN_HEAD2, WIN_SILL2 = 6.8, 17.0, 13.0
 
 def box(x0, y0, z0, x1, y1, z1):
     return Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0])
@@ -105,24 +108,24 @@ def opening(axis, face, inward, u0, u1, z0, z1, r=0.4, has_glass=True):
 
 # east / street front
 opening("y", -13, 1, 9.5, 17.0, 2.65, 6.8)           # living room, 4 panes (sill sits right on the stone ledge)
-opening("y", -10, 1, 21.2, 26.7, 0.0, EAVE1, r=2.0)    # front double doors, left of the tower
-cuts.append(box(21.2, -13.1, 0, 26.7, -9.9, EAVE1))   # open entry alcove in front of the doors (wall came forward to -13)
+opening("y", -10, 1, 21.2, 27.0, 0.0, EAVE1, r=2.0)    # front double doors, left of the tower
+cuts.append(box(21.2, -13.1, 0, 27.0, -9.9, EAVE1))   # open entry alcove in front of the doors (wall came forward to -13);
+                                                      # runs right up to the tower stone: no stucco strip between them
 opening("y", -13, 1, 30.3, 35.9, 7.5, 21.0, r=0.5)   # tower window
-opening("y", -7, 1, 8.5, 18.0, 13.5, 17.0)           # upper ribbon over living room
+opening("y", -7, 1, 8.5, 18.0, WIN_SILL2, WIN_HEAD2)           # upper ribbon over living room
 cuts.append(box(20.0, -7.1, FLOOR2 + 0.8, 27.2, -5.6, H_UP))   # recessed panel above the front door (photo)
-opening("y", -9, 1, 44.0, 50.0, 13.5, 17.0)          # upper ribbon right of tower
+opening("y", -9, 1, 44.0, 50.0, WIN_SILL2, WIN_HEAD2)          # upper ribbon right of tower
 # wall under the pergola (photo): swinging french doors, 4 casement windows, TV in the right corner, small window
 PERGOLA_OPENINGS = [(43.0, 48.5, 0.0, 7.0), (49.6, 57.6, 2.2, 6.8)]   # french doors; 4 casements (4th behind the TV)
 for u0, u1, z0, z1 in PERGOLA_OPENINGS:
     opening("y", -12, 1, u0, u1, z0, z1)
-opening("y", -13.5, 1, 62.4, 64.0, 3.0, 6.3)        # small window on the bump-out face
+BUMP_WIN = (62.4, 64.0, 3.0, 6.3)                    # mini window on the bump-out face; really sits lower than the casements
+opening("y", -13.5, 1, *BUMP_WIN)
 opening("y", -12, 1, 70.0, 86.0, 0.0, 6.4, has_glass=False)   # garage door (frosted glass, frame grid below)
 # kitchen alcove side wall
 opening("y", 3, 1, 2.0, 6.0, 0.8, 6.8)
 # west / alley side (side-yard photos, Oct 2026), listed south -> north.
 # Every window has a heavy dark wood-grain frame proud of the stucco.
-# Heads line up across the house: ground-floor windows at WIN_HEAD1, upper windows at WIN_HEAD2.
-WIN_HEAD1, WIN_HEAD2, WIN_SILL2 = 6.8, 17.0, 13.0
 def west_frame(u0, u1, z0, z1, w=0.4, t=0.25):   # t: proud of the stucco (0.6 mm: sturdy enough to glue on)
     return box(u0 - w, BACK - 0.3, z0 - w, u1 + w, BACK + t, z1 + w) - box(u0, BACK - 1, z0, u1, BACK + 1, z1)
 WEST_GROUND = [
@@ -156,12 +159,12 @@ cuts.append(box(21.4, BACK - 0.25, 12.0, 25.2, BACK + 0.1, 18.0))
 # south / side-street side
 opening("x", 0, 1, 12.0, 20.5, 2.5, 6.8)             # big window under the balcony
 opening("x", 0, 1, 4.0, 7.5, 2.5, 6.8)               # window between kitchen and balcony
-opening("x", 9, 1, 11.0, 17.0, FLOOR2 + 0.3, 17.5)   # balcony doors
-opening("x", 9, 1, 19.5, 22.0, 13.0, 17.0)           # balcony window
-opening("x", 6, 1, -4.0, -1.0, 13.5, 17.0)           # upper window east of the chimney
+opening("x", 9, 1, 11.0, 17.0, FLOOR2 + 0.3, WIN_HEAD2)   # balcony doors
+opening("x", 9, 1, 19.5, 22.0, WIN_SILL2, WIN_HEAD2)           # balcony window
+opening("x", 6, 1, -4.0, -1.0, WIN_SILL2, WIN_HEAD2)           # upper window east of the chimney
 # north face of the rear section (onto the NW patio)
 opening("x", 67, -1, 12.5, 22.5, 0.0, 7.0)           # bifold doors (head matches the french doors)
-opening("x", 67, -1, 16.5, 19.5, 13.5, 17.0)         # upper window
+opening("x", 67, -1, 16.5, 19.5, WIN_SILL2, WIN_HEAD2)         # upper window
 glass += [box(x - 0.2, -11.85, 0, x + 0.2, -11.6, 6.4) for x in (70.2, 74, 78, 82, 85.8)]
 glass += [box(70, -11.85, z - 0.2, 86, -11.6, z + 0.2) for z in (1.6, 3.2, 4.8, 6.2)]
 body = body - U(cuts)
@@ -220,7 +223,7 @@ trim = U([
 STONE_PARTS = [   # each prints as a flat glue-on panel (listed in priority order where they overlap)
     box(0.1, -13.3, 0, 21.2, -12.9, 2.3),         # one straight wainscot from the south corner to the entry alcove
     box(27.0, -13.2, 0, 39.2, -12.8, 3.4),        # tower base
-    box(58.6, -13.75, 0, 67.0, -13.35, 7.0) - box(62.4, -14, 3.0, 64.0, -13, 6.3),   # bump-out face
+    box(58.6, -13.75, 0, 67.0, -13.35, 7.0) - box(BUMP_WIN[0], -14, BUMP_WIN[2], BUMP_WIN[1], -13, BUMP_WIN[3]),   # bump-out face
     box(58.6, -13.75, 0, 59.0, -11.9, 7.0),       # bump-out side
     # whole wall under the pergola is stacked stone, floor to gutter, around the openings
     box(39.2, -12.25, 0, 67.0, -11.85, 7.0)
@@ -369,7 +372,7 @@ patio_furniture = U([sectional, patio_armchair, dining, grill])
 # turf
 front_lawn = (box(-0.3, -29.3, -0.4, 27.0, -10.2, 0) + box(27.0, -29.3, -0.4, 39.2, -13.2, 0)
               + box(39.2, -29.3, -0.4, 66.4, -12.2, 0)) \
-             - box(39.5, -25.3, -1, 60.3, -12, 1) - box(21.2, -14.2, -1, 26.7, -9.9, 1)   # front yard fully turfed; concrete porch at the door
+             - box(39.5, -25.3, -1, 60.3, -12, 1) - box(21.2, -14.2, -1, 27.0, -9.9, 1)   # front yard fully turfed; concrete porch at the door
 yard_turf = box(-21.4, -11.8, -0.4, 0, BACK + 5.5, 0) \
             - box(POOL[0] - 1.2, POOL[1] - 1.2, -1, POOL[2] + 1.2, POOL[3] + 1.2, 1) - box(-2, -10, -1, 0, 3, 1)
 north_turf = box(89.6, -29.3, -0.4, 99.0, -12.3, 0)                       # turf yard next to the driveway
