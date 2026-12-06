@@ -4,7 +4,7 @@
 
 Geometry lives in build_house.py (feet). This script:
   1. cuts the house into pieces that each print flat-side-down with no supports,
-  2. splits off the perimeter walls (they drop into grooves in the base) and the small dark/tan/navy
+  2. splits off the perimeter walls (they drop into grooves in the base) and the small dark/caramel/charcoal
      details (windows, frames, stone, solar) as flat glue-on parts, which saves ~600 colour swaps,
   3. adds alignment pins (on the lower piece) and matching holes (in the upper piece),
   4. lays everything out on Bambu Lab A2L plates (330 x 320 mm) and writes a Bambu Studio project,
@@ -47,15 +47,19 @@ cyl = lambda x, y, z0, h, r: Manifold.cylinder(h, r, r, 32).translate([x, y, z0]
 
 # ---------------------------------------------------------------- filaments
 # One project list; each plate uses at most 4 (AMS Lite). Swap spools between plates.
+# Hex values are Bambu's own colour codes (Bambu Studio's filaments_color_codes.json, the same
+# colours the AMS reads off each spool's RFID tag), so Bambu Studio can map slots automatically.
+# Exception: Bambu codes Charcoal as #000000, same as Black; it gets a dark gray here so the
+# viewer and the slicer keep the solar panels apart from the black roof.
 FILAMENTS = [  # (name, hex)
-    ("White (stucco walls)", "#F2F0EB"),
-    ("Black (roofs, furniture, gates, caps, street)", "#1E1F22"),
-    ("Green (turf)", "#5C8A45"),
-    ("Blue (water)", "#3F97CF"),
-    ("Tan (stacked stone)", "#9A7B5B"),
-    ("Dark brown (window glass, frames, trim)", "#3A2F2B"),
-    ("Navy (solar panels)", "#1E2B48"),
-    ("Warm gray (concrete, pavers, coping)", "#B3ABA0"),
+    ("PLA Matte Ivory White 11100 (stucco walls)", "#FFFFFF"),
+    ("PLA Basic Black 10101 (roofs, furniture, gates, caps, street)", "#000000"),
+    ("PLA Basic Mistletoe Green 10502 (turf)", "#3F8E43"),
+    ("PLA Basic Cyan 10603 (water)", "#0086D6"),
+    ("PLA Matte Caramel 11803 (stacked stone)", "#AE835B"),
+    ("PLA Matte Dark Brown 11801 (window glass, frames, trim)", "#7D6556"),
+    ("PLA Matte Charcoal 11101 (solar panels)", "#3A3A3A"),
+    ("PLA Basic Gray 10103 (concrete, pavers, coping)", "#8E9089"),
 ]
 LAYER_FILAMENT = {"walls": 1, "details": 2, "roof": 2, "street": 2, "turf": 3, "water": 4,
                   "stone": 5, "trim": 6, "solar": 7, "site": 8}

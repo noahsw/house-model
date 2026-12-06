@@ -38,16 +38,16 @@ Every piece prints upright or flat-side-down, with **supports off**. Bambu Studi
 
 - **Roofs:** separate pieces with flat soffits. The gutter-line lean-tos have boxed soffits, so they print flat on the bed as part of the second floor.
 - **Gutter-line cut:** the house is cut at 7.1 ft, so the kitchen and entry alcoves print open-topped.
-- **Drop-in pieces:** the perimeter walls (white), the furniture, gates and pergola posts (black) all print separately. Each drops into a pocket in the base shaped like its own footprint (0.8 mm deep for walls, 0.5 mm for the rest), so it lands exactly where it belongs. That keeps the base to gray, green and blue, plus black for the asphalt strip at the very bottom.
+- **Drop-in pieces:** the perimeter walls (white), the furniture, gates and pergola posts (black) all print separately. Each drops into a pocket in the base shaped like its own footprint (0.8 mm deep for walls, 0.5 mm for the rest), so it lands exactly where it belongs. That keeps the base to gray, green and cyan, plus black for the asphalt strip at the very bottom.
 - **Umbrella:** the off-white umbrella prints on its own and glues onto the dining table.
 - **Glue-on details:** window glass, west-side window frames, wood ledges, the stone wainscot, the solar panels, and the appliance fronts and BBQ doors print flat on their own plate and glue on.
 
 | Plate | Pieces | Filaments (AMS Lite) | ~Time @ 0.12 mm | Swaps |
 |---|---|---|---|---|
-| 1 | Site base incl. street edge (310 x 214) | Warm gray, Green, Blue, Black | 7.3 h | 69 |
-| 2 | Ground floor, 13 perimeter walls, umbrella | White, Black, Dark brown | 9.1 h | 27 |
-| 3 | Second floor + low roofs | White, Black, Dark brown | 11.8 h | 119 |
-| 4 | 62 glue-on details | Black, Tan, Dark brown, Navy | 0.9 h | 15 |
+| 1 | Site base incl. street edge (310 x 214) | Gray, Mistletoe Green, Cyan, Black | 7.3 h | 69 |
+| 2 | Ground floor, 13 perimeter walls, umbrella | Ivory White, Black, Dark Brown | 9.1 h | 27 |
+| 3 | Second floor + low roofs | Ivory White, Black, Dark Brown | 11.8 h | 119 |
+| 4 | 62 glue-on details | Black, Caramel, Dark Brown, Charcoal | 0.9 h | 15 |
 | 5 | Main roof, tower cap, pergola top, 18 furniture pieces, 4 gates, 2 posts | Black only | 3.5 h | 0 |
 
 The total is about 33 h and 535 g, against 25 h and 421 g for a single-colour print. The original one-piece-per-floor version took 49 h and 757 g, with 1,047 colour swaps.

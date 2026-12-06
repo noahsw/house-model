@@ -265,7 +265,8 @@ corner_outside = box(-23, -31, -2, FP[0], FP[1], 8) - Manifold.cylinder(10, R_WA
 curved_wall = (Manifold.cylinder(5.0, R_WALL + 0.7, R_WALL + 0.7, 96) - Manifold.cylinder(5.4, R_WALL, R_WALL, 96).translate([0, 0, -0.2])) \
               .translate([FP[0], FP[1], 0]) ^ box(-23, -31, 0, FP[0], FP[1], 5.0)
 STEP_NOTCH = box(-9.0, -15.0, -1, -1.7, -12.9, LZ + 1)     # lower turf patch + L-shaped steps cut into the deck corner
-lounge_turf = (box(-20.9, -28.8, LZ - 0.4, -2.2, -13.5, LZ) + box(-21.9, -13.6, LZ - 0.4, -9.6, -10.8, LZ)) - corner_outside - STEP_NOTCH
+# the lawn stops at the spa's 1.2 ft coping (y = POOL[1] - 1.2) and at the step border (x = -10), in straight lines
+lounge_turf = (box(-20.9, -28.8, LZ - 0.4, -2.2, -13.5, LZ) + box(-21.9, -13.6, LZ - 0.4, -10.0, POOL[1] - 1.2, LZ)) - corner_outside - STEP_NOTCH
 # 1 ft concrete border along the top of both step runs; the deck turf starts behind it
 lounge_turf = lounge_turf - box(-10.0, -16.0, -1, -1.7, -11.0, LZ + 1)
 # deck runs right up to the spa: its coping continues along the spa's east side at the same height
@@ -282,9 +283,9 @@ WALL_IN = -21.9
 TERRACES = [(-11.8, 1.0, 1.5), (1.0, 12.5, 0.95), (12.5, POOL[3] + 1.2, 0.4)]   # (y0, y1, coping top)
 coping_steps = U([box(WALL_IN, y0, 0, POOL[0], y1, h - 0.2) + box(POOL[0] - 1.2, y0, h - 0.25, POOL[0], y1, h)
                   for y0, y1, h in TERRACES])
-terrace_turf = U([box(WALL_IN, y0, h - 0.4, POOL[0] - 1.2, y1, h - 0.15) for y0, y1, h in TERRACES])
-# alongside the spa the coping narrows so spa wall + coping = 1.2 ft, matching the pool coping
-terrace_turf = terrace_turf + box(POOL[0] - 1.2, SPA[1], h0 := TERRACES[0][2] - 0.4, POOL[0] - SW - 0.4, SPA[3], TERRACES[0][2])
+# turf sits 0.15 ft below its coping, except on the top terrace, where it runs level into the lounge lawn
+terrace_turf = U([box(WALL_IN, y0, h - 0.4, POOL[0] - 1.2, y1, h if h >= LZ else h - 0.15) for y0, y1, h in TERRACES])
+# the coping keeps its full 1.2 ft alongside the spa too, so its outer edge runs straight past it
 firepit = Manifold.cylinder(1.3, 1.9, 1.6, 40).translate([FP[0], FP[1], LZ])
 
 def lounger(cx, y_foot, y_head):
