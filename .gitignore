@@ -5,3 +5,6 @@ __pycache__/
 out/
 .claude/
 result.json
+
+# LDraw parts cache (lego/build_viewer.py downloads it)
+lego/.ldraw/

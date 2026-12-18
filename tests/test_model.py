@@ -284,7 +284,7 @@ def test_committed_outputs_are_current(B, tmp_path):
 # sha256 of words that must never be published (address, cross street, name); stored hashed so this
 # file doesn't publish them either. Add one with: python3 -c "import hashlib;print(hashlib.sha256(b'word').hexdigest()[:16])"
 BANNED = {"4811d0a5bec0aad6", "b82e723b46132337", "04a8708c3a481ced", "cf3a3bbe331c3950", "3dbcbd972542e821"}
-SKIP = re.compile(r"^(lib/|model\.js$|prints/)")
+SKIP = re.compile(r"^(lib/|model\.js$|lego/model\.json$|prints/)")   # generated geometry: numbers/base64 only
 LOCAL_PATH = "/" + "Users" + "/"   # split so this file doesn't match itself
 
 

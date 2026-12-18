@@ -1,0 +1,66 @@
+"""Checks for the LEGO version (lego/): committed outputs are current and the layout is buildable."""
+import contextlib, io, json, os, sys
+from collections import Counter
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LEGO = os.path.join(ROOT, "lego")
+
+
+@pytest.fixture(scope="session")
+def L():
+    """lego/legoize.py, imported once (it lays out every part at import, ~3 s)."""
+    sys.path.insert(0, LEGO)
+    with contextlib.redirect_stdout(io.StringIO()):
+        import legoize
+    return legoize
+
+
+def _read(name):
+    with open(os.path.join(LEGO, name)) as fh:
+        return fh.read()
+
+
+def test_lego_outputs_are_current(L):
+    """house.ldr and partslist.csv must be regenerated (python lego/legoize.py) when the geometry changes."""
+    assert L.ldr_text() == _read("house.ldr"), "lego/house.ldr is stale: run .venv/bin/python lego/legoize.py"
+    assert L.partslist_text() == _read("partslist.csv"), "lego/partslist.csv is stale: run lego/legoize.py"
+
+
+def test_every_part_connects_to_the_baseplates(L):
+    """Through studs, part by part, all the way down. A part that connects to nothing falls off."""
+    assert not L.floating, f"{len(L.floating)} parts don't connect: {[(p[0], p[1], p[6]) for p in L.floating[:10]]}"
+
+
+def test_no_two_parts_share_a_cell(L):
+    occ = Counter()
+    for pid, col, X, Y, Z, rot, k, h, i, j, w, d, kind in L.placed:
+        if pid in ("48092", "27507"):
+            continue   # curved corner pieces only fill the arc inside their 4 x 4 footprint
+        for a in range(i, i + w):
+            for b in range(j, j + d):
+                for z in range(k, k + h):
+                    occ[(a, b, z)] += 1
+    clash = [c for c, n in occ.items() if n > 1]
+    assert not clash, f"{len(clash)} cells hold two parts, e.g. {clash[:5]}"
+
+
+def test_parts_fit_the_baseplates(L):
+    for pid, col, X, Y, Z, rot, k, h, i, j, w, d, kind in L.placed:
+        assert 0 <= i and i + w <= 64 and 0 <= j and j + d <= 32, f"{pid} at {(i, j)} hangs off the baseplates"
+
+
+def test_parts_list_matches_the_model(L):
+    ldr = [line.split() for line in _read("house.ldr").splitlines() if line.startswith("1 ")]
+    rows = [r.split(",") for r in _read("partslist.csv").splitlines()[1:]]
+    assert sum(int(r[-1]) for r in rows) == len(ldr) == len(L.placed)
+    assert all(t[-1][:-4] in L.NAMES for t in ldr), "unknown part in house.ldr"
+
+
+def test_viewer_data_matches_the_model(L):
+    """lego/model.json (from lego/build_viewer.py) must hold the same parts as house.ldr."""
+    data = json.loads(_read("model.json"))
+    assert data["total"] == len(L.placed), "lego/model.json is stale: run .venv/bin/python lego/build_viewer.py"
+    drawn = Counter({k: len(v) for k, v in data["inst"].items()})
+    expected = Counter(f"{p[0]}|{p[1]}" for p in L.placed if p[0] != "3811")
+    assert drawn == expected, "lego/model.json is stale: run .venv/bin/python lego/build_viewer.py"

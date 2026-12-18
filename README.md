@@ -15,6 +15,39 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 `build.py` prints a per-piece report showing size, down-facing overhang area, and that each piece is one solid. Edit measurements in `build_house.py`, rerun the build, and commit the regenerated `prints/*.3mf` and `model.js` with your change.
 
+## LEGO version
+
+The same house as a buildable LEGO model: **1,985 real parts** on two 32 x 32 baseplates, 61 x 32 studs (about 51 x 26 cm). Scale is 1 stud = 2 ft and 1 plate = 0.8 ft.
+
+- **Viewer:** [`lego/index.html`](lego/index.html) has camera presets and a *Build it* slider that adds one plate layer at a time. It draws the real LDraw part geometry, so it shows exactly what's in the Studio file.
+- **Studio file:** [`lego/house.ldr`](lego/house.ldr) is an LDraw model that opens in BrickLink Studio. It has one build step per plate layer.
+- **Parts list:** [`lego/partslist.csv`](lego/partslist.csv) lists BrickLink item numbers, colour names and quantities (131 lots).
+
+```bash
+.venv/bin/python lego/legoize.py        # -> lego/house.ldr, lego/partslist.csv (~3 s)
+.venv/bin/python lego/build_viewer.py   # -> lego/model.json (downloads LDraw parts once into lego/.ldraw/)
+```
+
+`legoize.py` reads `build_house.py`, so geometry changes carry over to the LEGO version:
+
+- Walls, paving, turf and water come from the colour layers, voxelized per plate.
+- Roofs are rebuilt from the same hip/shed parameters out of 18° grille slopes (Slope 18 2x1x2/3 with grille, 61409). That's about 4.8:12 against the real 4:12, and the ribs read as shingle courses. The solar arrays use dark blue slopes, and the ridges get flat caps.
+- Windows are trans-black, and the garage door is trans-clear. Paving and water are smooth tiles. Turf keeps its studs.
+- Some features are placed by hand:
+  - curved corner wall (4x4 macaroni bricks)
+  - spa rim
+  - chimney
+  - the furniture and both fire pits (trans-orange flames)
+- Parts are merged in running bond, with joints staggered against the layer below and corners interleaved.
+- Every part has to connect to the baseplates stud by stud. Unsupported parts inside the house get hidden supports, and stray bits outside are dropped.
+
+Known gaps:
+- The street strip in front of the sidewalk is left off.
+- The curved wall's radius is 4 studs, which is the largest macaroni brick; the real wall is about 5 studs.
+- Hip corners and valleys still have some 1x1 slopes.
+- The closed umbrella is left out.
+- The connection check is about topology (stud to stud), not strength.
+
 ## Tests
 
 ```bash
@@ -29,6 +62,7 @@ The suite takes about 15 s. It checks that:
 - patio furniture doesn't collide, and the armchair faces the sectional's corner;
 - the 3MF is well formed and `model.js` isn't stale;
 - no private words (stored as hashes) or local paths appear in tracked files.
+- the LEGO outputs are current, no two parts share a cell, every part connects to the baseplates, and the viewer data matches `lego/house.ldr`.
 
 If Bambu Studio is installed, `tests/test_bambu_slice.py` also slices all three plates with the real CLI and fails if any support is generated. CI runs everything except the slice.
 
