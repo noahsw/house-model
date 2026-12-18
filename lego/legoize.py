@@ -31,7 +31,7 @@ def cj(y): return int(math.floor((y - Y0) / STUD))
 
 COL = {  # key: (LDraw code, hex, opacity)
     "white": (15, "#f2f3f2", 1), "black": (0, "#1b2a34", 1), "dkbrown": (308, "#352100", 1),
-    "rbrown": (70, "#5f3109", 1), "ltgray": (71, "#a0a5a9", 1), "dkgray": (72, "#6c6e68", 1),
+    "rbrown": (70, "#5f3109", 1), "nougat": (84, "#aa7d55", 1), "ltgray": (71, "#a0a5a9", 1), "dkgray": (72, "#6c6e68", 1),
     "green": (2, "#237841", 1), "azure": (322, "#36aebf", 1), "blue": (272, "#0a3463", 1),
     "tblack": (40, "#635f52", 0.72), "tclear": (47, "#fcfcfc", 0.45), "torange": (57, "#f08f1c", 0.8),
 }
@@ -58,9 +58,10 @@ glass = bh.U(bh.glass)
 VOX = {   # LEGO colour -> geometry, from build_house.py's colour layers (no roofs, no furniture)
     "white": bh.house_stucco + bh.site_walls,
     "black": bh.pergola + bh.caps + bh.gate,
-    "dkbrown": bh.house_trim - glass,
+    "dkbrown": bh.house_trim - glass - bh.U(bh.west_frames),
+    "frame": bh.U(bh.west_frames) - glass,
     "tblack": glass,
-    "rbrown": bh.house_stone,
+    "nougat": bh.house_stone,
     "ltgray": bh.site_hardscape - bh.firepit - bh.patio_firepit,
     "green": bh.site_turf,
     "azure": bh.site_water,
@@ -79,10 +80,12 @@ for k in range(1, NZ):
     for i in range(NX):
         for j in range(NY):
             if tot[i, j] < 0.2: continue
-            wall = cov["white"][i, j] + cov["dkbrown"][i, j] + cov["tblack"][i, j] + cov["rbrown"][i, j]
-            if cov["tblack"][i, j] > 0.03 and wall > 0.2: c[i, j] = "tblack"
+            wall = cov["white"][i, j] + cov["dkbrown"][i, j] + cov["tblack"][i, j] + cov["nougat"][i, j]
+            if cov["dkbrown"][i, j] >= 0.15 and cov["dkbrown"][i, j] > cov["tblack"][i, j]: c[i, j] = "dkbrown"   # bands run unbroken over glass slivers
+            elif cov["tblack"][i, j] > 0.03 and wall > 0.2: c[i, j] = "tblack"
+            elif cov["frame"][i, j] > 0.05 and cov["white"][i, j] + cov["frame"][i, j] > 0.25: c[i, j] = "frame"
             elif cov["dkbrown"][i, j] > 0.05 and cov["white"][i, j] + cov["dkbrown"][i, j] > 0.25: c[i, j] = "dkbrown"
-            elif cov["rbrown"][i, j] > 0.05: c[i, j] = "rbrown"
+            elif cov["nougat"][i, j] > 0.05: c[i, j] = "nougat"
             elif cov["white"][i, j] >= 0.25: c[i, j] = "white"          # thin garden walls beat the turf beside them
             elif cov["green"][i, j] > 0.3: c[i, j] = "green"
             elif cov["azure"][i, j] > 0.35: c[i, j] = "azure"
@@ -121,9 +124,30 @@ for i in range(ci(70.0), ci(86.0)):
     for k in range(1, 9):
         if grid[i, cj(-11.9), k] in ("white", "dkbrown", "tblack"): grid[i, cj(-11.9), k] = "tclear"
 grid[ci(70.0):ci(86.0), cj(-13.0), 1:9] = ""
+for k in (3, 5, 7):                              # dark rails across the frosted door, like the real frame grid
+    for i in range(ci(70.0), ci(86.0)):
+        if grid[i, cj(-11.9), k] == "tclear": grid[i, cj(-11.9), k] = "dkbrown"
+# west-window frames are 5 in thick: at 2 ft a stud they broke into C and L shapes. Keep only a one-plate
+# dark sill right under each window; the rest of the frame becomes wall.
+fr = grid == "frame"
+sill = fr & np.concatenate([np.roll(grid == "tblack", -1, axis=2)[:, :, :-1], np.zeros((NX, NY, 1), bool)], axis=2)
+grid[fr] = "white"
+grid[sill] = "dkbrown"
+
+# trim bands stand ~5 in proud of the wall, which at 2 ft a stud lands them one stud out with nothing
+# underneath (and the support check then drops them in pieces). Snap them onto the wall face instead.
+for k in range(2, NZ):
+    for i in range(NX):
+        for j in range(NY):
+            if grid[i, j, k] != "dkbrown" or grid[i, j, k - 1] != "": continue
+            for a_, b_ in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                q = (i + a_, j + b_)
+                if 0 <= q[0] < NX and 0 <= q[1] < NY and grid[q[0], q[1], k] in ("white", "tblack", "nougat", "dkbrown") \
+                        and grid[q[0], q[1], k - 1] != "":
+                    grid[q[0], q[1], k] = "dkbrown"; grid[i, j, k] = ""; break
 
 # walls stand on gray, never on a turf plate peeking out
-gw = np.isin(grid[:, :, 1], ["white", "dkbrown", "rbrown", "tblack"]) & (grid[:, :, 0] == "green")
+gw = np.isin(grid[:, :, 1], ["white", "dkbrown", "nougat", "tblack"]) & (grid[:, :, 0] == "green")
 grid[:, :, 0][gw] = "ltgray"
 # chimney: a clean 2x2 stack sitting on the kitchen roof, rising through the upper roof
 CHIM = {(ci(4.6), cj(0.6)), (ci(4.6) + 1, cj(0.6)), (ci(4.6), cj(0.6) + 1), (ci(4.6) + 1, cj(0.6) + 1)}
@@ -261,7 +285,7 @@ for (i, j), v in lower.items():
     hi = roof_cells[(i, j)]
     if hi[1] > v[0] and v not in layers_of[(i, j)]: layers_of[(i, j)].append(v)
 
-body_white = (grid == "white") | (grid == "dkbrown") | (grid == "tblack") | (grid == "rbrown")
+body_white = (grid == "white") | (grid == "dkbrown") | (grid == "tblack") | (grid == "nougat")
 roofmask = np.zeros(grid.shape, bool)
 pierce = set()
 INW = {"+i": (1, 0), "-i": (-1, 0), "+j": (0, 1), "-j": (0, -1)}
@@ -275,15 +299,19 @@ for (i, j), lst in layers_of.items():
             continue
         if body_white[i, j, top - 1:].any() and body_white[i, j, zb - 3:zb].any() and (grid[i, j, top:] == "white").any():
             pierce.add((i, j)); continue                          # wall/chimney rises through the roof here: wall wins
-        clash = any(grid[i, j, k_] not in ("", "white", "dkbrown", "tblack", "rbrown") for k_ in range(top - 2, top))
+        clash = any(grid[i, j, k_] not in ("", "white", "dkbrown", "tblack", "nougat") for k_ in range(top - 2, top))
         grid[i, j, zb:top - 2] = "black"; roofmask[i, j, zb:top - 2] = True
         protect[i, j, max(zb, top - 6):top - 2] = True
         if clash:                             # e.g. the pergola deck over the family-room lean-to: pergola wins
             continue
         grid[i, j, top - 2:top] = ""
         slope_cells[(i, j, zb)] = (top, d, dirs, rid)
-ridge_d = defaultdict(int)
-for (i, j, zb), (top, d, dirs, rid) in slope_cells.items(): ridge_d[rid] = max(ridge_d[rid], d)
+ridge_d = {}   # each roof's own ridge depth (from its footprint, not from the cells it wins where roofs overlap)
+for rid, (kind, x0, x1, y0, y1, z) in enumerate(ROOFS):
+    ni = int(round((x1 - X0) / STUD)) - int(round((x0 - X0) / STUD))
+    nj = int(round((y1 - Y0) / STUD)) - int(round((y0 - Y0) / STUD))
+    ridge_d[rid] = (min(ni, nj) - 1) // 2 if kind == "hip" else nj - 1
+    if kind == "hip" and abs(ni - nj) <= 2: ridge_d[rid] += 1     # near-square hip: only the very top gets a full cap
 # pair cells into 1x2 grille slopes (outer cell d even + inner neighbour d+1), leftovers get 1x1 cheese
 used = set()
 for (i, j, zb), (top, d, dirs, rid) in sorted(slope_cells.items(), key=lambda kv: kv[1][1]):
@@ -300,19 +328,25 @@ for (i, j, zb), (top, d, dirs, rid) in sorted(slope_cells.items(), key=lambda kv
                 grille(col, lo_i, lo_j, top - 2, dr); used |= {(i, j, zb), q}; placed = True; break
     if not placed:
         if spec[i, j, top - 2:top].any(): continue
-        if d >= ridge_d[rid] - 1 and col == "black":   # ridge: flat cap (plate + tile) instead of a row of steep 1x1 teeth
-            grid[i, j, top - 2:top] = "black"; roofmask[i, j, top - 2] = True; used.add((i, j, zb)); continue
-        cheese(col, i, j, top - 2, dirs[0]); used.add((i, j, zb))
-print("roof slopes:", sum(1 for s in specials if s["pid"] == "61409"), "grille,", sum(1 for s in specials if s["pid"] == "54200"), "1x1 cheese")
+        # Steep 1x1 slopes here stuck up like teeth. Ridges get a flat cap (plate + tile) level with the
+        # slope tops; hip corners and valleys a single tile at mid-slope height, so the hip and valley
+        # lines read as shallow flat seams rather than raised steps.
+        own = all(slope_cells.get((i + a_, j + b_, zb), (0, 0, 0, -1))[3] == rid for a_, b_ in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        if d >= ridge_d[rid] - 1 and own:      # a true ridge, not a spot where another roof cuts in
+            grid[i, j, top - 2:top] = "black"; roofmask[i, j, top - 2] = True
+        else:
+            grid[i, j, top - 2] = "black"
+        used.add((i, j, zb))
+print("roof slopes:", sum(1 for s in specials if s["pid"] == "61409"), "grille")
 
 # ------------------------------------------------------------------ hollow out
-HOUSE2D = np.isin(grid[:, :, 2], ["white", "dkbrown", "rbrown", "tblack", "tclear"]) & np.isin(grid[:, :, 6], ["white", "dkbrown", "rbrown", "tblack", "tclear"])
+HOUSE2D = np.isin(grid[:, :, 2], ["white", "dkbrown", "nougat", "tblack", "tclear"]) & np.isin(grid[:, :, 6], ["white", "dkbrown", "nougat", "tblack", "tclear"])
 filled = grid != ""
 inner = np.zeros_like(filled)
 inner[1:-1, 1:-1, 1:-1] = (filled[1:-1, 1:-1, 1:-1] & filled[2:, 1:-1, 1:-1] & filled[:-2, 1:-1, 1:-1]
                            & filled[1:-1, 2:, 1:-1] & filled[1:-1, :-2, 1:-1] & filled[1:-1, 1:-1, 2:] & filled[1:-1, 1:-1, :-2])
 inner[:, :, 0] = False
-remove = inner & ~protect & ~spec & (np.isin(grid, ["white", "dkbrown", "rbrown", "tblack"]) | roofmask)   # decks and paving stay solid
+remove = inner & ~protect & ~spec & (np.isin(grid, ["white", "dkbrown", "nougat", "tblack"]) | roofmask)   # decks and paving stay solid
 grid[remove] = ""
 # roof columns: drop structure deeper than the 4 support plates under each slope
 for (i, j, zb), (top, d, dirs, rid) in slope_cells.items():
@@ -332,7 +366,7 @@ for (i, j) in pierce:
 
 # ------------------------------------------------------------------ merge into standard parts
 SIZES1 = {"brick": [1, 2, 3, 4, 6, 8, 10, 12], "plate": [1, 2, 3, 4, 6, 8, 10, 12], "tile": [1, 2, 3, 4, 6, 8]}
-SMALL = {"dkbrown", "rbrown", "azure", "blue", "dkgray"}
+SMALL = {"dkbrown", "rbrown", "nougat", "azure", "blue", "dkgray"}
 TSIZES = {"tbrick": [1, 2, 4, 6], "tplate": [1, 2, 3, 4]}
 PID = {
     "brick": {(1, 1): "3005", (1, 2): "3004", (1, 3): "3622", (1, 4): "3010", (1, 6): "3009", (1, 8): "3008", (1, 10): "6111", (1, 12): "6112",
@@ -351,7 +385,15 @@ def sizes_for(col, kind):
     return [n for n in s if n <= 6] if col in SMALL else s
 def pair_ok(col, kind, n):
     return (2, n) in PID[kind] and col not in TRANS and not (col in SMALL and n > 4)
-TILE_COLS = {"ltgray", "azure", "black", "dkgray"}
+TILE_COLS = {"ltgray", "azure", "black", "dkgray", "dkbrown"}
+ROOF2D = np.zeros((NX, NY), bool)
+for (i, j) in list(roof_cells) + list(lower): ROOF2D[i, j] = True
+
+
+def tileable(k):
+    """Cells on layer k whose top should be smooth if nothing sits on them: paving, water, black,
+    and wall tops among the roofs (bare white studs there read as a building mistake)."""
+    return np.isin(grid[:, :, k], list(TILE_COLS)) | ((grid[:, :, k] == "white") & ROOF2D & (k >= 4))
 
 
 def segment(L, joints, sizes):
@@ -384,6 +426,18 @@ def merge(mask, below, parity, h):
             while e < NY and mask[i, e] == mask[i, j]: e += 1
             yl[i, j:e] = e - j; j = e
     orient = np.where((np.minimum(xl, yl) == 1), np.where(xl >= yl, 0, 1), parity)
+    # a cell whose run along its direction is just itself would become a lone 1x1 on a single stud:
+    # turn it to join a same-colour run the other way instead
+    for i in range(NX):
+        for j in range(NY):
+            key = mask[i, j]
+            if key == "": continue
+            ax = orient[i, j]
+            nb = [(i - 1, j), (i + 1, j)] if ax == 0 else [(i, j - 1), (i, j + 1)]
+            if any(0 <= a < NX and 0 <= b < NY and mask[a, b] == key and orient[a, b] == ax for a, b in nb): continue
+            other = [(i, j - 1), (i, j + 1)] if ax == 0 else [(i - 1, j), (i + 1, j)]
+            if any(0 <= a < NX and 0 <= b < NY and mask[a, b] == key and orient[a, b] == 1 - ax for a, b in other):
+                orient[i, j] = 1 - ax
     pieces = []
     for ax in (0, 1):
         A, B = (NX, NY) if ax == 0 else (NY, NX)
@@ -430,7 +484,7 @@ def build():
             b0, b1, b2 = grid[:, :, k], grid[:, :, k + 1], grid[:, :, k + 2]
             top_exposed = (k + 3 >= NZ) | (grid[:, :, min(k + 3, NZ - 1)] == "")
             ok = (b0 != "") & (b0 == b1) & (b1 == b2) & ~claimed[:, :, k] & ~claimed[:, :, k + 1] & ~claimed[:, :, k + 2]
-            ok &= ~(np.isin(b0, list(TILE_COLS)) & top_exposed)
+            ok &= ~(tileable(k + 2) & top_exposed)
             ok &= ~(roofmask[:, :, k] | roofmask[:, :, k + 1] | roofmask[:, :, k + 2])   # roof rings: plates only, so they can bridge steps
             mask = np.where(ok, np.char.add(b0.astype(str), np.where(np.isin(b0, list(TRANS)), "|tbrick", "|brick")), "")
             mask = np.where(ok, mask, "").astype(object)
@@ -442,7 +496,7 @@ def build():
         lay = grid[:, :, k]
         free = (lay != "") & ~claimed[:, :, k]
         above = grid[:, :, k + 1] if k + 1 < NZ else np.full((NX, NY), "", object)
-        tile = np.isin(lay, list(TILE_COLS)) & (above == "")
+        tile = tileable(k) & (above == "")
         kinds = np.where(np.isin(lay, list(TRANS)), "|tplate", np.where(tile, "|tile", "|plate"))
         mask = np.where(free, np.char.add(lay.astype(str), kinds), "").astype(object)
         for (i, j, w, d, key) in merge(mask, below, k % 2, 1):
@@ -532,7 +586,7 @@ NAMES = {"3005": "Brick 1x1", "3004": "Brick 1x2", "3622": "Brick 1x3", "3010": 
          "61409": "Slope 18 2x1x2/3 grille", "54200": "Slope 30 1x1x2/3 (cheese)", "6141": "Plate 1x1 round", "4032a": "Plate 2x2 round",
          "2412b": "Tile 1x2 grille", "3811": "Baseplate 32x32", "48092": "Brick round corner 4x4 macaroni wide",
          "27507": "Tile round corner 4x4 macaroni wide"}
-CNAME = {"white": "White", "black": "Black", "dkbrown": "Dark Brown", "rbrown": "Reddish Brown", "ltgray": "Light Bluish Gray",
+CNAME = {"white": "White", "black": "Black", "dkbrown": "Dark Brown", "rbrown": "Reddish Brown", "nougat": "Medium Nougat", "ltgray": "Light Bluish Gray",
          "dkgray": "Dark Bluish Gray", "green": "Green", "azure": "Medium Azure", "blue": "Dark Blue", "tblack": "Trans-Black",
          "tclear": "Trans-Clear", "torange": "Trans-Orange"}
 def ldr_text():

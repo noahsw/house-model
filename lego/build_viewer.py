@@ -20,7 +20,7 @@ ldraw.fetch(sorted({p[0] + ".dat" for p in placed}))
 
 ldc = ldraw.colours()
 CODE = {"white": 15, "black": 0, "dkbrown": 308, "rbrown": 70, "ltgray": 71, "dkgray": 72, "green": 2, "azure": 322,
-        "blue": 272, "tblack": 40, "tclear": 47, "torange": 57}
+        "blue": 272, "nougat": 84, "tblack": 40, "tclear": 47, "torange": 57}
 colors = {k: [ldc[c][0], round(max(ldc[c][1], 0.55), 2) if ldc[c][1] < 1 else 1] for k, c in CODE.items()}
 colors["black"][0] = "#1e1f22"        # LDConfig black (#1B2A34) renders blue-ish; use a neutral black
 colors["tblack"] = ["#2b2d30", 0.86]  # smoked glass over a dark interior reads like the real windows
