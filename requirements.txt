@@ -1,4 +1,4 @@
-manifold3d
+manifold3d==3.5.5   # 4.0 meshes slightly differently, which changes model.js and the LEGO layout
 trimesh
 numpy
 pytest

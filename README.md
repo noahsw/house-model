@@ -17,11 +17,11 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 ## LEGO version
 
-The same house as a buildable LEGO model: **1,985 real parts** on two 32 x 32 baseplates, 61 x 32 studs (about 51 x 26 cm). Scale is 1 stud = 2 ft and 1 plate = 0.8 ft.
+The same house as a buildable LEGO model: **1,982 real parts** on two 32 x 32 baseplates, 61 x 32 studs (about 51 x 26 cm). Scale is 1 stud = 2 ft and 1 plate = 0.8 ft.
 
 - **Viewer:** [`lego/index.html`](lego/index.html) has camera presets and a *Build it* slider that adds one plate layer at a time. It draws the real LDraw part geometry, so it shows exactly what's in the Studio file.
 - **Studio file:** [`lego/house.ldr`](lego/house.ldr) is an LDraw model that opens in BrickLink Studio. It has one build step per plate layer.
-- **Parts list:** [`lego/partslist.csv`](lego/partslist.csv) lists BrickLink item numbers, colour names and quantities (131 lots).
+- **Parts list:** [`lego/partslist.csv`](lego/partslist.csv) lists BrickLink item numbers, colour names and quantities (132 lots).
 
 ```bash
 .venv/bin/python lego/legoize.py        # -> lego/house.ldr, lego/partslist.csv (~3 s)
