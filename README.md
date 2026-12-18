@@ -17,11 +17,11 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 ## LEGO version
 
-The same house as a buildable LEGO model: **1,969 real parts** on two 32 x 32 baseplates, 61 x 32 studs (about 51 x 26 cm). Scale is 1 stud = 2 ft and 1 plate = 0.8 ft.
+The same house as a buildable LEGO model: **2,238 real parts** on two 32 x 32 baseplates, framed across the full 64 x 32 studs (about 51 x 26 cm). Scale is 1 stud = 2 ft and 1 plate = 0.8 ft.
 
-- **Viewer:** [`lego/index.html`](lego/index.html) has camera presets and a *Build it* slider that adds one plate layer at a time. It draws the real LDraw part geometry, so it shows exactly what's in the Studio file.
-- **Studio file:** [`lego/house.ldr`](lego/house.ldr) is an LDraw model that opens in BrickLink Studio. It has one build step per plate layer.
-- **Parts list:** [`lego/partslist.csv`](lego/partslist.csv) lists BrickLink item numbers, colour names and quantities (136 lots).
+- **Viewer:** [`lego/index.html`](lego/index.html) has camera presets and a *Build it* slider that adds one build step at a time. It draws the real LDraw part geometry, so it shows exactly what's in the Studio file.
+- **Studio file:** [`lego/house.ldr`](lego/house.ldr) is an LDraw model that opens in BrickLink Studio. Under-hung soffit plates step together with the bridging layer above so nothing floats mid-build.
+- **Parts list:** [`lego/partslist.csv`](lego/partslist.csv) lists BrickLink item numbers, colour names and quantities (146 lots).
 
 ```bash
 .venv/bin/python lego/legoize.py        # -> lego/house.ldr, lego/partslist.csv (~3 s)
@@ -30,24 +30,23 @@ The same house as a buildable LEGO model: **1,969 real parts** on two 32 x 32 ba
 
 `legoize.py` reads `build_house.py`, so geometry changes carry over to the LEGO version:
 
-- Walls, paving, turf and water come from the colour layers, voxelized per plate.
-- Roofs are rebuilt from the same hip/shed parameters out of 18° grille slopes (Slope 18 2x1x2/3 with grille, 61409). That's about 4.8:12 against the real 4:12, and the ribs read as shingle courses. The solar arrays use dark blue slopes. Ridges get flat caps level with the slope tops, and hip corners and valleys get a single tile at mid-slope height.
-- Windows are trans-black with a dark sill under each west window; the 5 in frames themselves are too thin for 2 ft studs. The garage door is trans-clear with dark rails, like its frame grid.
+- Walls, paving, turf and water come from the colour layers, voxelized per plate, with a tiled sidewalk/apron border framing all 64 x 32 studs.
+- Roofs are rebuilt from the same hip/shed parameters out of 18° grille slopes (Slope 18 2x1x2/3 with grille, 61409). That's about 4.8:12 against the real 4:12, and the ribs read as shingle courses. The solar arrays use smooth dark blue 18° slopes (5404) with the gap preserved between the two west arrays. Ridges get flush or single-plate symmetric caps, and hip corners and valleys get a single tile at mid-slope height.
+- Windows are trans-black over a dark interior shadowbox backing, with a dark sill under each west window; the 5 in frames themselves are too thin for 2 ft studs. The garage door is a 4-column grid of 1x2 trans-clear plates between dark brown rails and stacked-stone piers.
 - Stacked stone is Medium Nougat, which matches the caramel filament. Trim bands snap onto the wall face so they run unbroken.
-- Paving, water, dark trim and wall tops among the roofs are smooth tiles. Turf and garden walls keep their studs.
+- Paving, water, dark trim, perimeter wall coping and wall tops among the roofs are smooth tiles. Turf keeps its studs.
 - Some features are placed by hand:
-  - curved corner wall (4x4 macaroni bricks)
-  - spa rim
+  - curved corner wall (4x4 macaroni bricks), all 4 gates with symmetric pillar caps, and all 7 SW balcony columns
+  - spa rim, pergola header/rafters, outdoor TV, and outdoor kitchen / BBQ appliance fronts
   - chimney
-  - the furniture and both fire pits (trans-orange flames)
-- Parts are merged in running bond, with joints staggered against the layer below and corners interleaved. A cell that would end up as a lone 1x1 joins a run the other way.
-- Every part has to connect to the baseplates stud by stud. Unsupported parts inside the house get hidden supports, and stray bits outside are dropped.
+  - the furniture, jumper-centred dining chairs and closed white umbrella, and both fire pits (round open-stud rims with centred trans-orange burners)
+- Parts are merged in running bond, with joints staggered against the layer below, overhang strips paired onto adjacent walls, and lone 1x1s turned to join neighbouring runs.
+- Every part connects to the baseplates stud by stud at the build step it is placed. Unsupported parts inside the house get hidden supports, and stray bits outside are dropped.
 
 Known gaps:
 - The street strip in front of the sidewalk is left off.
 - The curved wall's radius is 4 studs, which is the largest macaroni brick; the real wall is about 5 studs.
 - Hip lines and valleys step in flat seams, because LEGO makes no 18° hip or valley corner pieces.
-- The closed umbrella is left out.
 - The connection check is about topology (stud to stud), not strength.
 
 ## Tests
@@ -64,7 +63,7 @@ The suite takes about 15 s. It checks that:
 - patio furniture doesn't collide, and the armchair faces the sectional's corner;
 - the 3MF is well formed and `model.js` isn't stale;
 - no private words (stored as hashes) or local paths appear in tracked files.
-- the LEGO outputs are current, no two parts share a cell, every part connects to the baseplates, and the viewer data matches `lego/house.ldr`.
+- the LEGO outputs are current, no two parts share a cell, every part connects to the baseplates at every build step, part/colour combinations are obtainable, and the viewer data matches `lego/house.ldr`.
 
 If Bambu Studio is installed, `tests/test_bambu_slice.py` also slices all three plates with the real CLI and fails if any support is generated. CI runs everything except the slice.
 

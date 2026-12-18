@@ -64,3 +64,53 @@ def test_viewer_data_matches_the_model(L):
     drawn = Counter({k: len(v) for k, v in data["inst"].items()})
     expected = Counter(f"{p[0]}|{p[1]}" for p in L.placed if p[0] != "3811")
     assert drawn == expected, "lego/model.json is stale: run .venv/bin/python lego/build_viewer.py"
+
+
+def test_every_build_step_is_connected(L):
+    """At every STEP in house.ldr (and position of the viewer slider), no placed part floats in mid-air."""
+    def cells_of(p):
+        if p[0] in ("48092", "27507"):
+            return sorted(L.band)
+        return [(a, b) for a in range(p[8], p[8] + p[10]) for b in range(p[9], p[9] + p[11])]
+
+    for s in sorted(set(L.part_steps)):
+        idx = [n for n, st in enumerate(L.part_steps) if st <= s]
+        occ = {(a, b, L.placed[n][6]): pos for pos, n in enumerate(idx) for a, b in cells_of(L.placed[n])}
+        par = list(range(len(idx)))
+        def find(x):
+            while par[x] != x:
+                par[x] = par[par[x]]; x = par[x]
+            return x
+        for pos, n in enumerate(idx):
+            p = L.placed[n]
+            if p[12] in ("tile", "slope"):
+                continue
+            for a, b in cells_of(p):
+                m = occ.get((a, b, p[6] + p[7]))
+                if m is not None:
+                    par[find(m)] = find(pos)
+        roots = {find(pos) for pos, n in enumerate(idx) if L.placed[n][12] == "base"}
+        floating = [L.placed[idx[pos]][0] for pos in range(len(idx)) if find(pos) not in roots]
+        assert not floating, f"step {s} places {len(floating)} mid-air parts: {floating[:5]}"
+
+
+UNOBTAINABLE = {
+    ("3067", "Trans-Black"),   # Brick 1x6 without bottom tubes was never released in Trans-Black
+    ("60479", "Green"),        # Plate 1x12 was never released in standard Green
+    ("4477", "Green"),         # Plate 1x10 in standard Green is scarce/retired
+}
+
+
+def test_parts_exist_in_chosen_colors():
+    rows = [r.split(",") for r in _read("partslist.csv").splitlines()[1:]]
+    bad = [(r[0], r[2]) for r in rows if (r[0], r[2]) in UNOBTAINABLE]
+    assert not bad, f"unobtainable BrickLink part/colour combinations: {bad}"
+
+
+def test_round_plate_keeps_lower_cylinder():
+    """ldraw.flatten must keep inverted exterior skirts (m[1,1] < 0) on 1x1 round plates (6141.dat)."""
+    sys.path.insert(0, LEGO)
+    import ldraw
+    if os.path.exists(os.path.join(ldraw.CACHE, "parts", "6141.dat")):
+        tris, _ = ldraw.flatten("6141.dat")
+        assert float(tris[:, :, 1].max() - tris[:, :, 1].min()) >= 7.9, "6141.dat lost its lower cylinder skirt"

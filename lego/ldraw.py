@@ -10,8 +10,12 @@ import urllib.request
 
 import numpy as np
 
-MIRROR = "https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/master/complete/ldraw/"
+MIRRORS = (
+    "https://raw.githubusercontent.com/gkjohnson/ldraw-parts-library/master/complete/ldraw/",
+    "https://library.ldraw.org/library/official/",
+)
 CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".ldraw")
+UA = {"User-Agent": "house-model-ldraw/1.0"}
 
 
 def _candidates(ref):
@@ -28,14 +32,16 @@ def _get(ref):
         path = os.path.join(CACHE, c)
         if os.path.exists(path) and os.path.getsize(path) > 0:
             return c, open(path, encoding="utf-8", errors="replace").read()
-    for c in _candidates(ref):
-        try:
-            data = urllib.request.urlopen(MIRROR + c, timeout=30).read().decode("utf-8", "replace")
-        except Exception:
-            continue
-        os.makedirs(os.path.dirname(os.path.join(CACHE, c)), exist_ok=True)
-        open(os.path.join(CACHE, c), "w", encoding="utf-8").write(data)
-        return c, data
+    for base in MIRRORS:
+        for c in _candidates(ref):
+            try:
+                req = urllib.request.Request(base + c, headers=UA)
+                data = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "replace")
+            except Exception:
+                continue
+            os.makedirs(os.path.dirname(os.path.join(CACHE, c)), exist_ok=True)
+            open(os.path.join(CACHE, c), "w", encoding="utf-8").write(data)
+            return c, data
     return None, None
 
 
@@ -49,7 +55,8 @@ def fetch(roots, extra=("LDConfig.ldr",)):
         path = os.path.join(CACHE, name)
         if not os.path.exists(path):
             os.makedirs(CACHE, exist_ok=True)
-            urllib.request.urlretrieve(MIRROR + name, path)
+            req = urllib.request.Request(MIRRORS[0] + name, headers=UA)
+            open(path, "wb").write(urllib.request.urlopen(req, timeout=30).read())
     seen, frontier, missing = set(), [r.lower() for r in roots], []
     with cf.ThreadPoolExecutor(16) as ex:
         while frontier:
@@ -75,7 +82,7 @@ def _find(ref):
 
 VIS_STUDS = {"stud.dat", "stud2.dat", "stud2a.dat"}          # drawn as instanced studs by the viewer
 UNDERSIDE = {"stud3.dat", "stud3a.dat", "stud4.dat", "stud4a.dat", "stud4h.dat", "stud4o.dat", "stud6.dat",
-             "stud6a.dat", "stud12.dat", "stud16.dat", "stud4f1s.dat", "stud4f2n.dat"}   # tubes: never seen
+             "stud6a.dat", "stud12.dat", "stud16.dat", "stud4f1s.dat", "stud4f2n.dat"}   # hidden interior tubes
 
 
 @functools.lru_cache(None)
@@ -90,7 +97,7 @@ def flatten(ref):
             v = list(map(float, t[2:14]))
             m, o = np.array(v[3:12]).reshape(3, 3), np.array(v[0:3])
             name = " ".join(t[14:]).lower().replace("\\", "/")
-            if name in UNDERSIDE:
+            if name in UNDERSIDE and m[1, 1] > 0:
                 continue
             if name in VIS_STUDS:
                 if m[1, 1] > 0:

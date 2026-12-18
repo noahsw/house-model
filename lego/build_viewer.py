@@ -15,14 +15,15 @@ import ldraw
 with contextlib.redirect_stdout(io.StringIO()):
     import legoize
 
-placed, NX, NY = legoize.placed, legoize.NX, legoize.NY
+placed, part_steps, NX, NY = legoize.placed, legoize.part_steps, legoize.NX, legoize.NY
 ldraw.fetch(sorted({p[0] + ".dat" for p in placed}))
 
 ldc = ldraw.colours()
-CODE = {"white": 15, "black": 0, "dkbrown": 308, "rbrown": 70, "ltgray": 71, "dkgray": 72, "green": 2, "azure": 322,
+CODE = {"white": 15, "black": 0, "dkbrown": 308, "ltgray": 71, "dkgray": 72, "green": 2, "azure": 322,
         "blue": 272, "nougat": 84, "tblack": 40, "tclear": 47, "torange": 57}
 colors = {k: [ldc[c][0], round(max(ldc[c][1], 0.55), 2) if ldc[c][1] < 1 else 1] for k, c in CODE.items()}
 colors["black"][0] = "#1e1f22"        # LDConfig black (#1B2A34) renders blue-ish; use a neutral black
+colors["green"][0] = "#2e7d3b"        # realistic LEGO Green plastic (closer to Mistletoe Green than neon #00852B)
 colors["tblack"] = ["#2b2d30", 0.86]  # smoked glass over a dark interior reads like the real windows
 colors["tclear"] = ["#e8eef2", 0.7]   # frosted garage door
 
@@ -38,23 +39,24 @@ for pid in sorted({p[0] for p in placed}):
 
 occ = set()
 for pid, col, X, Y, Z, rot, k, h, i, j, w, d, kind in placed:
-    for a in range(i, i + w):
-        for b in range(j, j + d):
-            for z in range(k, k + h):
-                occ.add((a, b, z))
+    cells = legoize.band if pid in ("48092", "27507") else [(a, b) for a in range(i, i + w) for b in range(j, j + d)]
+    for a, b in cells:
+        for z in range(k, k + h):
+            occ.add((a, b, z))
 inst, studs = {}, {}
-for pid, col, X, Y, Z, rot, k, h, i, j, w, d, kind in placed:
+for idx, (pid, col, X, Y, Z, rot, k, h, i, j, w, d, kind) in enumerate(placed):
+    st = part_steps[idx]
     if pid != "3811":
-        inst.setdefault(pid + "|" + col, []).append([X, Y, Z, rot, k])
+        inst.setdefault(pid + "|" + col, []).append([X, Y, Z, rot, st])
     for s in ldraw.flatten(pid + ".dat")[1]:
         p = R[rot] @ np.array(s) + np.array([X, Y, Z])
         if (int(np.floor(p[0] / 20)), int(np.floor(p[2] / 20)), k + h) in occ:
             continue                   # covered by the part above
-        studs.setdefault(col, []).append([round(float(p[0]), 1), round(float(p[1]), 1), round(float(p[2]), 1), k])
+        studs.setdefault(col, []).append([round(float(p[0]), 1), round(float(p[1]), 1), round(float(p[2]), 1), st])
 for v in list(inst.values()) + list(studs.values()):
-    v.sort(key=lambda r: r[-1])       # by layer, so the viewer's build slider is a prefix of each list
+    v.sort(key=lambda r: r[-1])       # by build step, so the viewer's build slider never shows floating parts
 
-data = {"nx": NX, "ny": NY, "total": len(placed), "maxk": max(p[6] + p[7] for p in placed),
+data = {"nx": NX, "ny": NY, "total": len(placed), "maxk": max(part_steps) + 1,
         "colors": colors, "geoms": geoms, "bbox": bbox, "inst": dict(sorted(inst.items())), "studs": dict(sorted(studs.items()))}
 with open(os.path.join(HERE, "model.json"), "w") as f:
     json.dump(data, f, separators=(",", ":"))

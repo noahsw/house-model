@@ -117,41 +117,47 @@ function start(D) {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000), new THREE.ShadowMaterial({ opacity: 0.14 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -1.7; ground.receiveShadow = true; scene.add(ground);
 
+  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+  let dirty = true, anim = null;
   const slider = document.getElementById("build"), lv = document.getElementById("lv");
   slider.max = D.maxk;
   slider.value = D.maxk;
   function showUpTo(K) {
     for (const im of meshes) { const ks = im.userData.ks; let lo = 0, hi = ks.length; while (lo < hi) { const m = (lo + hi) >> 1; if (ks[m] < K) lo = m + 1; else hi = m; } im.count = lo; }
-    lv.textContent = K >= D.maxk ? "Whole house" : K <= 0 ? "Baseplates" : `Layer ${K} of ${D.maxk}`;
+    lv.textContent = K >= D.maxk ? "Whole house" : K <= 0 ? "Baseplates" : `Step ${K} of ${D.maxk}`;
+    renderer.shadowMap.needsUpdate = true; dirty = true;
   }
   slider.addEventListener("input", () => showUpTo(+slider.value));
 
   const target = new THREE.Vector3(0, 25, 0);
   const VIEWS = [["Corner", [-430, 330, 470]], ["Front", [0, 250, 640]], ["Back", [0, 330, -640]],
                  ["Pool side", [-640, 300, 40]], ["Garage side", [640, 300, 40]], ["Top", [0.01, 760, 0.01]]];
-  let anim = null;
   function fit(p) { const v = new THREE.Vector3(...p); const k = camera.aspect < 1 ? 1 + (1 - camera.aspect) * 1.5 : 1; return v.sub(target).multiplyScalar(k).add(target); }
   function flyTo(p) {
     const to = fit(p), from = camera.position.clone(), fromT = controls.target.clone(), t0 = performance.now();
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     anim = now => { let k = reduce ? 1 : Math.min(1, (now - t0) / 900); k = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      camera.position.lerpVectors(from, to, k); controls.target.lerpVectors(fromT, target, k); if (k >= 1) anim = null; };
+      camera.position.lerpVectors(from, to, k); controls.target.lerpVectors(fromT, target, k); dirty = true; if (k >= 1) anim = null; };
   }
   const viewsEl = document.getElementById("views");
   VIEWS.forEach(([n, p]) => { const b = document.createElement("button"); b.textContent = n; b.id = "view-" + n.toLowerCase().replace(/\s/g, "-");
     b.addEventListener("click", () => flyTo(p)); viewsEl.appendChild(b); });
   const spin = document.getElementById("spin");
-  spin.addEventListener("click", () => { controls.autoRotate = !controls.autoRotate; spin.classList.toggle("on", controls.autoRotate); });
+  spin.addEventListener("click", () => { controls.autoRotate = !controls.autoRotate; spin.classList.toggle("on", controls.autoRotate); dirty = true; });
   document.getElementById("reset").addEventListener("click", () => { flyTo(VIEWS[0][1]); slider.value = D.maxk; showUpTo(D.maxk); });
   controls.addEventListener("start", () => { anim = null; });
+  controls.addEventListener("change", () => { dirty = true; });
   document.getElementById("meta").textContent = `${D.total.toLocaleString()} real LEGO pieces · two 32×32 baseplates · about 51 × 26 cm`;
   function resize() { const r = stage.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height);
-    camera.fov = camera.aspect < 0.8 ? 50 : 35; camera.updateProjectionMatrix(); }
+    camera.fov = camera.aspect < 0.8 ? 50 : 35; camera.updateProjectionMatrix(); dirty = true; }
   addEventListener("resize", resize); resize();
-  camera.position.copy(fit(VIEWS[0][1])); controls.target.copy(target);
-  window.__setView = (p, t, K) => { anim = null; camera.position.set(...p); controls.target.set(...(t || [0, 25, 0])); controls.update(); showUpTo(K ?? D.maxk); renderer.render(scene, camera); };
+  camera.position.copy(fit(VIEWS[0][1])); controls.target.copy(target); controls.update();
+  window.__setView = (p, t, K) => { anim = null; camera.position.set(...p); controls.target.set(...(t || [0, 25, 0])); controls.update(); showUpTo(K ?? D.maxk); renderer.render(scene, camera); dirty = false; };
   window.__stop = () => renderer.setAnimationLoop(null);
-  renderer.setAnimationLoop(now => { if (anim) anim(now); controls.update(); renderer.render(scene, camera); });
+  renderer.setAnimationLoop(now => {
+    if (anim) anim(now);
+    if (controls.update() || dirty) { dirty = false; renderer.render(scene, camera); }
+  });
   msg.hidden = true;
 }
 load().then(start).catch(e => { msg.textContent = "The 3D model couldn't load in this browser (WebGL may be off)."; console.error(e); });
