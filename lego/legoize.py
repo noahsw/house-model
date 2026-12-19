@@ -835,7 +835,8 @@ def ldr_text():
     return "\n".join(lines) + "\n"
 
 
-BRICKLINK_ID = {"4032a": "4032", "3062b": "3062", "4589": "4589b"}
+BRICKLINK_ID = {"4032a": "4032", "3062b": "3062", "4589": "4589b",
+                "3068b": "3068", "3069b": "3069", "3070b": "3070", "6141": "4073"}
 BL_COLOR = {"white": 1, "black": 11, "dkbrown": 120, "nougat": 150, "ltgray": 86, "dkgray": 85,
             "green": 6, "azure": 156, "blue": 63, "tblack": 251, "tclear": 12, "torange": 98}
 cnt = Counter((p[0], p[1]) for p in placed)

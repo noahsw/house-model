@@ -5,7 +5,7 @@ part,description,color,qty
 3005,Brick 1x1,White,80
 60479,Plate 1x12,Light Bluish Gray,67
 3020,Plate 2x4,Black,60
-3069b,Tile 1x2,Black,56
+3069,Tile 1x2,Black,56
 3022,Plate 2x2,Black,47
 3010,Brick 1x4,White,45
 3710,Plate 1x4,Black,44
@@ -19,7 +19,7 @@ part,description,color,qty
 3005,Brick 1x1,Black,28
 3023,Plate 1x2,White,26
 60479,Plate 1x12,Black,26
-3068b,Tile 2x2,Light Bluish Gray,24
+3068,Tile 2x2,Light Bluish Gray,24
 60479,Plate 1x12,White,23
 6112,Brick 1x12,White,23
 3065,Brick 1x2 without bottom tube,Trans-Black,22
@@ -35,19 +35,19 @@ part,description,color,qty
 3710,Plate 1x4,White,19
 3795,Plate 2x6,Black,19
 3021,Plate 2x3,Black,18
-3070b,Tile 1x1,Black,18
+3070,Tile 1x1,Black,18
 3023,Plate 1x2,Trans-Black,17
 3024,Plate 1x1,Dark Brown,16
 3034,Plate 2x8,Black,15
-3069b,Tile 1x2,Light Bluish Gray,15
+3069,Tile 1x2,Light Bluish Gray,15
 2431,Tile 1x4,Black,14
 3004,Brick 1x2,Black,14
 63864,Tile 1x3,Light Bluish Gray,14
 3024,Plate 1x1,Trans-Black,13
-3070b,Tile 1x1,Light Bluish Gray,13
+3070,Tile 1x1,Light Bluish Gray,13
 54200,Slope 30 1x1x2/3 (cheese),Black,13
 3023,Plate 1x2,Light Bluish Gray,12
-3070b,Tile 1x1,White,12
+3070,Tile 1x1,White,12
 4477,Plate 1x10,White,12
 6636,Tile 1x6,Medium Azure,12
 3460,Plate 1x8,Black,11
@@ -74,15 +74,15 @@ part,description,color,qty
 87079,Tile 2x4,Black,8
 26603,Tile 2x3,Light Bluish Gray,7
 3023,Plate 1x2,Dark Brown,7
-3070b,Tile 1x1,Dark Brown,7
+3070,Tile 1x1,Dark Brown,7
 3666,Plate 1x6,Light Bluish Gray,7
 3710,Plate 1x4,Light Bluish Gray,7
 3002,Brick 2x3,Black,6
 3020,Plate 2x4,Green,6
 3034,Plate 2x8,White,6
-6141,Plate 1x1 round,Black,6
+4073,Plate 1x1 round,Black,6
 26603,Tile 2x3,Black,5
-3068b,Tile 2x2,Black,5
+3068,Tile 2x2,Black,5
 3623,Plate 1x3,Light Bluish Gray,5
 3666,Plate 1x6,Dark Brown,5
 2431,Tile 1x4,White,4
@@ -90,7 +90,7 @@ part,description,color,qty
 3009,Brick 1x6,Black,4
 3023,Plate 1x2,Green,4
 3024,Plate 1x1,Green,4
-3069b,Tile 1x2,White,4
+3069,Tile 1x2,White,4
 3460,Plate 1x8,Light Bluish Gray,4
 3623,Plate 1x3,Green,4
 3710,Plate 1x4,Green,4
@@ -109,13 +109,13 @@ part,description,color,qty
 3010,Brick 1x4,Medium Nougat,2
 3020,Plate 2x4,Light Bluish Gray,2
 3024,Plate 1x1,Medium Nougat,2
-3068b,Tile 2x2,Medium Azure,2
+3068,Tile 2x2,Medium Azure,2
 3666,Plate 1x6,Green,2
 3795,Plate 2x6,Green,2
 3811,Baseplate 32x32,Light Bluish Gray,2
 4032,Plate 2x2 round,Dark Bluish Gray,2
 48092,Brick round corner 4x4 macaroni wide,White,2
-6141,Plate 1x1 round,Trans-Orange,2
+4073,Plate 1x1 round,Trans-Orange,2
 6636,Tile 1x6,Black,2
 6636,Tile 1x6,Light Bluish Gray,2
 87079,Tile 2x4,Light Bluish Gray,2
@@ -131,8 +131,8 @@ part,description,color,qty
 3022,Plate 2x2,Light Bluish Gray,1
 3034,Plate 2x8,Light Bluish Gray,1
 3062,Brick 1x1 round,White,1
-3068b,Tile 2x2,White,1
-3069b,Tile 1x2,Dark Brown,1
+3068,Tile 2x2,White,1
+3069,Tile 1x2,Dark Brown,1
 3460,Plate 1x8,White,1
 3622,Brick 1x3,Medium Nougat,1
 3623,Plate 1x3,Medium Azure,1

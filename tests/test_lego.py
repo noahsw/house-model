@@ -102,10 +102,15 @@ UNOBTAINABLE = {
 }
 
 
+INVALID_BL_IDS = {"3068b", "3069b", "3070b", "6141", "4032a", "3062b", "4589"}
+
+
 def test_parts_exist_in_chosen_colors():
     rows = [r.split(",") for r in _read("partslist.csv").splitlines()[1:]]
     bad = [(r[0], r[2]) for r in rows if (r[0], r[2]) in UNOBTAINABLE]
     assert not bad, f"unobtainable BrickLink part/colour combinations: {bad}"
+    bad_ids = sorted({r[0] for r in rows if r[0] in INVALID_BL_IDS})
+    assert not bad_ids, f"LDraw-only IDs in partslist.csv (need BRICKLINK_ID mapping): {bad_ids}"
 
 
 def test_round_plate_keeps_lower_cylinder():
