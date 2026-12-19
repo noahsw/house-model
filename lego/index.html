@@ -76,15 +76,15 @@ function start(D) {
   const sun = new THREE.DirectionalLight(0xfff3e0, 0.95);
   sun.position.set(-260, 420, 300); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
   Object.assign(sun.shadow.camera, { left: -330, right: 330, top: 330, bottom: -330, near: 50, far: 1500 });
-  sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.4; scene.add(sun);
+  sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.6; scene.add(sun);
 
   // LDraw space -> scene: 1 LDU = 0.4 mm, Y down -> up, Z flipped, model centred
   const root = new THREE.Group();
   root.scale.set(0.4, -0.4, -0.4); root.position.set(-D.nx * 4, 0, D.ny * 4); scene.add(root);
   const mats = {};
   for (const [k, [hex, a]] of Object.entries(D.colors)) {
-    const m = new THREE.MeshStandardMaterial({ color: hex, roughness: a < 1 ? 0.15 : (k === "black" || k === "blue" ? 0.62 : 0.4), metalness: 0, side: THREE.DoubleSide,
-      transparent: a < 1, opacity: a });
+    const m = new THREE.MeshStandardMaterial({ color: hex, roughness: a < 1 ? 0.15 : (k === "black" || k === "blue" ? 0.62 : 0.4), metalness: 0,
+      side: THREE.DoubleSide, shadowSide: THREE.FrontSide, transparent: a < 1, opacity: a });
     m.color.convertSRGBToLinear(); mats[k] = m;
   }
   const geo = {};

@@ -123,3 +123,26 @@ def test_front_pillar_caps_do_not_overhang(L):
     for pid, col, X, Y, Z, rot, k, h, i, j, w, d, kind in caps:
         assert (pid, w, d) == ("3070b", 1, 1), f"front pillar cap at ({i}, {j}, {k}) is {pid} ({w}x{d}), not 1x1 3070b"
         assert L.grid[i, 2, 6] == "white", f"front pillar cap at ({i}, {j}, {k}) is not above a white pillar cell"
+
+
+def test_ldraw_outer_faces_wound_outward():
+    """ldraw.flatten must honour BFC CW/CCW, INVERTNEXT, and mirrored transforms so outer brick faces aren't inverted."""
+    import numpy as np
+    sys.path.insert(0, LEGO)
+    import ldraw
+    for pid in ("3005", "3009", "6112", "4477", "60479", "4162"):
+        if not os.path.exists(os.path.join(ldraw.CACHE, "parts", f"{pid}.dat")):
+            continue
+        tris, _ = ldraw.flatten(f"{pid}.dat")
+        zmin, zmax = tris[:, :, 2].min(), tris[:, :, 2].max()
+        xmin, xmax = tris[:, :, 0].min(), tris[:, :, 0].max()
+        for tri in tris:
+            n = np.cross(tri[1] - tri[0], tri[2] - tri[0])
+            if np.allclose(tri[:, 2], zmax):
+                assert n[2] >= -1e-3, f"{pid} has inward +Z face"
+            if np.allclose(tri[:, 2], zmin):
+                assert n[2] <= 1e-3, f"{pid} has inward -Z face"
+            if np.allclose(tri[:, 0], xmax):
+                assert n[0] >= -1e-3, f"{pid} has inward +X face"
+            if np.allclose(tri[:, 0], xmin):
+                assert n[0] <= 1e-3, f"{pid} has inward -X face"

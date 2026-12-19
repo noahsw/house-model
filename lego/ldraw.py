@@ -86,32 +86,54 @@ UNDERSIDE = {"stud3.dat", "stud3a.dat", "stud4.dat", "stud4a.dat", "stud4h.dat",
 
 
 @functools.lru_cache(None)
-def flatten(ref):
-    """(triangles [n,3,3] in LDraw units, upright top-stud positions) for one part, underside tubes dropped."""
+def flatten(ref, invert=False):
+    """(triangles [n,3,3] in LDraw units, upright top-stud positions) for one part, BFC-oriented outward."""
     tris, studs = [], []
+    local_cw, inv_next = False, False
     for line in open(_find(ref), encoding="utf-8", errors="replace"):
         t = line.split()
         if not t:
+            continue
+        if t[0] == "0" and len(t) >= 2 and t[1] == "BFC":
+            if "INVERTNEXT" in t[2:]:
+                inv_next = True
+            if "CW" in t[2:]:
+                local_cw = True
+            elif "CCW" in t[2:]:
+                local_cw = False
             continue
         if t[0] == "1" and len(t) >= 15:
             v = list(map(float, t[2:14]))
             m, o = np.array(v[3:12]).reshape(3, 3), np.array(v[0:3])
             name = " ".join(t[14:]).lower().replace("\\", "/")
+            sub_inv = inv_next
+            inv_next = False
             if name in UNDERSIDE and m[1, 1] > 0:
                 continue
             if name in VIS_STUDS:
                 if m[1, 1] > 0:
                     studs.append(o)
                 continue
-            st, ss = flatten(name)
+            st, ss = flatten(name, invert ^ sub_inv)
             if len(st):
-                tris.append(st @ m.T + o)
+                st = st @ m.T + o
+                if np.linalg.det(m) < 0:
+                    st = st[:, [0, 2, 1], :]
+                tris.append(st)
             studs += [m @ np.array(p) + o for p in ss]
         elif t[0] == "3":
-            tris.append(np.array(list(map(float, t[2:11]))).reshape(1, 3, 3))
+            tri = np.array(list(map(float, t[2:11]))).reshape(1, 3, 3)
+            if invert ^ local_cw:
+                tri = tri[:, [0, 2, 1], :]
+            tris.append(tri)
+            inv_next = False
         elif t[0] == "4":
             q = np.array(list(map(float, t[2:14]))).reshape(4, 3)
-            tris.append(np.stack([q[[0, 1, 2]], q[[0, 2, 3]]]))
+            pair = np.stack([q[[0, 1, 2]], q[[0, 2, 3]]])
+            if invert ^ local_cw:
+                pair = pair[:, [0, 2, 1], :]
+            tris.append(pair)
+            inv_next = False
     tris = np.concatenate([x.reshape(-1, 3, 3) for x in tris]) if tris else np.zeros((0, 3, 3))
     return tris, [tuple(float(c) for c in p) for p in studs]
 
