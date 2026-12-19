@@ -114,3 +114,12 @@ def test_round_plate_keeps_lower_cylinder():
     if os.path.exists(os.path.join(ldraw.CACHE, "parts", "6141.dat")):
         tris, _ = ldraw.flatten("6141.dat")
         assert float(tris[:, :, 1].max() - tris[:, :, 1].min()) >= 7.9, "6141.dat lost its lower cylinder skirt"
+
+
+def test_front_pillar_caps_do_not_overhang(L):
+    """All 4 front pillar caps (front gate + driveway entrance) must be 1x1 black tiles directly on white pillars."""
+    caps = [p for p in L.placed if p[1] == "black" and p[6] == 7 and p[9] == 2]
+    assert len(caps) == 4, f"expected 4 front pillar caps at j=2, k=7; found {caps}"
+    for pid, col, X, Y, Z, rot, k, h, i, j, w, d, kind in caps:
+        assert (pid, w, d) == ("3070b", 1, 1), f"front pillar cap at ({i}, {j}, {k}) is {pid} ({w}x{d}), not 1x1 3070b"
+        assert L.grid[i, 2, 6] == "white", f"front pillar cap at ({i}, {j}, {k}) is not above a white pillar cell"

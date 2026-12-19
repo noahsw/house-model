@@ -185,6 +185,7 @@ for k in (3, 6, 8):
 
 # all 4 gates + symmetric pillars & 1x1 black caps (no j = 1 sidewalk overhangs, no missing boundary-straddling gates)
 grid[:, 1, 1:10] = ""                # keep front sidewalk (j = 0..1) clear of overhanging pillar caps
+grid[:, 2, 7:10][grid[:, 2, 7:10] == "black"] = ""   # clear voxelized cap bleed-over (e.g. (26, 2, 7)) before setting 1x1 caps
 # 1) front pedestrian gate (j = 2) + driveway entrance pillars (j = 2)
 fp_l, fp_r = ci(20.5), ci(26.5)
 grid[fp_l + 1:fp_r, 2, 1:10] = ""
