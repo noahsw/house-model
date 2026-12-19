@@ -40,7 +40,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
   <div><div class="label">Camera</div><div class="views" id="views"></div></div>
   <div><div class="label"><span>Build it</span><span id="lv">Whole house</span></div>
     <input type="range" id="build" min="0" max="40" value="40" aria-label="Show layers up to"></div>
-  <div class="row"><button id="spin">Auto-rotate</button><button id="reset">Reset view</button></div>
+  <div class="row"><button id="shadows" class="on" aria-pressed="true">Shadows</button><button id="spin">Auto-rotate</button><button id="reset">Reset view</button></div>
 </div>
 <div class="hint"><span class="l">Drag to orbit · Right-drag or two fingers to pan · Scroll or pinch to zoom</span><span class="s">Drag to orbit · Pinch to zoom</span></div>
 <div id="msg">Loading bricks…</div>
@@ -72,7 +72,7 @@ function start(D) {
   const controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49; controls.screenSpacePanning = true;
   controls.minDistance = 40; controls.maxDistance = 1600;
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f7a, 0.6));
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8f7a, 0.6); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff3e0, 0.95);
   sun.position.set(-260, 420, 300); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
   Object.assign(sun.shadow.camera, { left: -330, right: 330, top: 330, bottom: -330, near: 50, far: 1500 });
@@ -125,7 +125,8 @@ function start(D) {
   function showUpTo(K) {
     for (const im of meshes) { const ks = im.userData.ks; let lo = 0, hi = ks.length; while (lo < hi) { const m = (lo + hi) >> 1; if (ks[m] < K) lo = m + 1; else hi = m; } im.count = lo; }
     lv.textContent = K >= D.maxk ? "Whole house" : K <= 0 ? "Baseplates" : `Step ${K} of ${D.maxk}`;
-    renderer.shadowMap.needsUpdate = true; dirty = true;
+    if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
+    dirty = true;
   }
   slider.addEventListener("input", () => showUpTo(+slider.value));
 
@@ -142,6 +143,22 @@ function start(D) {
   const viewsEl = document.getElementById("views");
   VIEWS.forEach(([n, p]) => { const b = document.createElement("button"); b.textContent = n; b.id = "view-" + n.toLowerCase().replace(/\s/g, "-");
     b.addEventListener("click", () => flyTo(p)); viewsEl.appendChild(b); });
+  const shadowsBtn = document.getElementById("shadows");
+  let shadowsOn = true;
+  shadowsBtn.addEventListener("click", () => {
+    shadowsOn = !shadowsOn;
+    shadowsBtn.classList.toggle("on", shadowsOn);
+    shadowsBtn.setAttribute("aria-pressed", shadowsOn);
+    renderer.shadowMap.enabled = shadowsOn;
+    sun.castShadow = shadowsOn;
+    ground.visible = shadowsOn;
+    hemi.intensity = shadowsOn ? 0.6 : 1.15;
+    sun.intensity = shadowsOn ? 0.95 : 0.35;
+    sun.color.setHex(shadowsOn ? 0xfff3e0 : 0xffffff);
+    for (const m of Object.values(mats)) m.needsUpdate = true;
+    if (shadowsOn) renderer.shadowMap.needsUpdate = true;
+    dirty = true;
+  });
   const spin = document.getElementById("spin");
   spin.addEventListener("click", () => { controls.autoRotate = !controls.autoRotate; spin.classList.toggle("on", controls.autoRotate); dirty = true; });
   document.getElementById("reset").addEventListener("click", () => { flyTo(VIEWS[0][1]); slider.value = D.maxk; showUpTo(D.maxk); });
