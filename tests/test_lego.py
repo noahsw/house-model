@@ -1,0 +1,154 @@
+"""Checks for the LEGO version (lego/): committed outputs are current and the layout is buildable."""
+import contextlib, io, json, os, sys
+from collections import Counter
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LEGO = os.path.join(ROOT, "lego")
+
+
+@pytest.fixture(scope="session")
+def L():
+    """lego/legoize.py, imported once (it lays out every part at import, ~3 s)."""
+    sys.path.insert(0, LEGO)
+    with contextlib.redirect_stdout(io.StringIO()):
+        import legoize
+    return legoize
+
+
+def _read(name):
+    with open(os.path.join(LEGO, name)) as fh:
+        return fh.read()
+
+
+def test_lego_outputs_are_current(L):
+    """house.ldr, partslist.csv and wantedlist.xml must be regenerated when the geometry changes."""
+    assert L.ldr_text() == _read("house.ldr"), "lego/house.ldr is stale: run .venv/bin/python lego/legoize.py"
+    assert L.partslist_text() == _read("partslist.csv"), "lego/partslist.csv is stale: run lego/legoize.py"
+    assert L.wantedlist_text() == _read("wantedlist.xml"), "lego/wantedlist.xml is stale: run lego/legoize.py"
+
+
+def test_every_part_connects_to_the_baseplates(L):
+    """Through studs, part by part, all the way down. A part that connects to nothing falls off."""
+    assert not L.floating, f"{len(L.floating)} parts don't connect: {[(p[0], p[1], p[6]) for p in L.floating[:10]]}"
+
+
+def test_no_two_parts_share_a_cell(L):
+    occ = Counter()
+    for pid, col, X, Y, Z, rot, k, h, i, j, w, d, kind in L.placed:
+        if pid in ("48092", "27507"):
+            continue   # curved corner pieces only fill the arc inside their 4 x 4 footprint
+        for a in range(i, i + w):
+            for b in range(j, j + d):
+                for z in range(k, k + h):
+                    occ[(a, b, z)] += 1
+    clash = [c for c, n in occ.items() if n > 1]
+    assert not clash, f"{len(clash)} cells hold two parts, e.g. {clash[:5]}"
+
+
+def test_parts_fit_the_baseplates(L):
+    for pid, col, X, Y, Z, rot, k, h, i, j, w, d, kind in L.placed:
+        assert 0 <= i and i + w <= 64 and 0 <= j and j + d <= 32, f"{pid} at {(i, j)} hangs off the baseplates"
+
+
+def test_parts_list_matches_the_model(L):
+    ldr = [line.split() for line in _read("house.ldr").splitlines() if line.startswith("1 ")]
+    rows = [r.split(",") for r in _read("partslist.csv").splitlines()[1:]]
+    assert sum(int(r[-1]) for r in rows) == len(ldr) == len(L.placed)
+    assert all(t[-1][:-4] in L.NAMES for t in ldr), "unknown part in house.ldr"
+
+
+def test_viewer_data_matches_the_model(L):
+    """lego/model.json (from lego/build_viewer.py) must hold the same parts as house.ldr."""
+    data = json.loads(_read("model.json"))
+    assert data["total"] == len(L.placed), "lego/model.json is stale: run .venv/bin/python lego/build_viewer.py"
+    drawn = Counter({k: len(v) for k, v in data["inst"].items()})
+    expected = Counter(f"{p[0]}|{p[1]}" for p in L.placed if p[0] != "3811")
+    assert drawn == expected, "lego/model.json is stale: run .venv/bin/python lego/build_viewer.py"
+
+
+def test_every_build_step_is_connected(L):
+    """At every STEP in house.ldr (and position of the viewer slider), no placed part floats in mid-air."""
+    def cells_of(p):
+        if p[0] in ("48092", "27507"):
+            return sorted(L.band)
+        return [(a, b) for a in range(p[8], p[8] + p[10]) for b in range(p[9], p[9] + p[11])]
+
+    for s in sorted(set(L.part_steps)):
+        idx = [n for n, st in enumerate(L.part_steps) if st <= s]
+        occ = {(a, b, L.placed[n][6]): pos for pos, n in enumerate(idx) for a, b in cells_of(L.placed[n])}
+        par = list(range(len(idx)))
+        def find(x):
+            while par[x] != x:
+                par[x] = par[par[x]]; x = par[x]
+            return x
+        for pos, n in enumerate(idx):
+            p = L.placed[n]
+            if p[12] in ("tile", "slope"):
+                continue
+            for a, b in cells_of(p):
+                m = occ.get((a, b, p[6] + p[7]))
+                if m is not None:
+                    par[find(m)] = find(pos)
+        roots = {find(pos) for pos, n in enumerate(idx) if L.placed[n][12] == "base"}
+        floating = [L.placed[idx[pos]][0] for pos in range(len(idx)) if find(pos) not in roots]
+        assert not floating, f"step {s} places {len(floating)} mid-air parts: {floating[:5]}"
+
+
+UNOBTAINABLE = {
+    ("3067", "Trans-Black"),   # Brick 1x6 without bottom tubes was never released in Trans-Black
+    ("60479", "Green"),        # Plate 1x12 was never released in standard Green
+    ("4477", "Green"),         # Plate 1x10 in standard Green is scarce/retired
+}
+
+
+INVALID_BL_IDS = {"3068b", "3069b", "3070b", "6141", "4032a", "3062b", "4589"}
+
+
+def test_parts_exist_in_chosen_colors():
+    rows = [r.split(",") for r in _read("partslist.csv").splitlines()[1:]]
+    bad = [(r[0], r[2]) for r in rows if (r[0], r[2]) in UNOBTAINABLE]
+    assert not bad, f"unobtainable BrickLink part/colour combinations: {bad}"
+    bad_ids = sorted({r[0] for r in rows if r[0] in INVALID_BL_IDS})
+    assert not bad_ids, f"LDraw-only IDs in partslist.csv (need BRICKLINK_ID mapping): {bad_ids}"
+
+
+def test_round_plate_keeps_lower_cylinder():
+    """ldraw.flatten must keep inverted exterior skirts (m[1,1] < 0) on 1x1 round plates (6141.dat)."""
+    sys.path.insert(0, LEGO)
+    import ldraw
+    if os.path.exists(os.path.join(ldraw.CACHE, "parts", "6141.dat")):
+        tris, _ = ldraw.flatten("6141.dat")
+        assert float(tris[:, :, 1].max() - tris[:, :, 1].min()) >= 7.9, "6141.dat lost its lower cylinder skirt"
+
+
+def test_front_pillar_caps_do_not_overhang(L):
+    """All 4 front pillar caps (front gate + driveway entrance) must be 1x1 black tiles directly on white pillars."""
+    caps = [p for p in L.placed if p[1] == "black" and p[6] == 7 and p[9] == 2]
+    assert len(caps) == 4, f"expected 4 front pillar caps at j=2, k=7; found {caps}"
+    for pid, col, X, Y, Z, rot, k, h, i, j, w, d, kind in caps:
+        assert (pid, w, d) == ("3070b", 1, 1), f"front pillar cap at ({i}, {j}, {k}) is {pid} ({w}x{d}), not 1x1 3070b"
+        assert L.grid[i, 2, 6] == "white", f"front pillar cap at ({i}, {j}, {k}) is not above a white pillar cell"
+
+
+def test_ldraw_outer_faces_wound_outward():
+    """ldraw.flatten must honour BFC CW/CCW, INVERTNEXT, and mirrored transforms so outer brick faces aren't inverted."""
+    import numpy as np
+    sys.path.insert(0, LEGO)
+    import ldraw
+    for pid in ("3005", "3009", "6112", "4477", "60479", "4162"):
+        if not os.path.exists(os.path.join(ldraw.CACHE, "parts", f"{pid}.dat")):
+            continue
+        tris, _ = ldraw.flatten(f"{pid}.dat")
+        zmin, zmax = tris[:, :, 2].min(), tris[:, :, 2].max()
+        xmin, xmax = tris[:, :, 0].min(), tris[:, :, 0].max()
+        for tri in tris:
+            n = np.cross(tri[1] - tri[0], tri[2] - tri[0])
+            if np.allclose(tri[:, 2], zmax):
+                assert n[2] >= -1e-3, f"{pid} has inward +Z face"
+            if np.allclose(tri[:, 2], zmin):
+                assert n[2] <= 1e-3, f"{pid} has inward -Z face"
+            if np.allclose(tri[:, 0], xmax):
+                assert n[0] >= -1e-3, f"{pid} has inward +X face"
+            if np.allclose(tri[:, 0], xmin):
+                assert n[0] <= 1e-3, f"{pid} has inward -X face"

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>House in Bricks</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=IBM+Plex+Sans:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--sky1:light-dark(#c9dbee,#1c2833);--sky2:light-dark(#f1f4f7,#0f1317);--panel:light-dark(rgba(255,255,255,.9),rgba(24,29,34,.9));
+--ink:light-dark(#1d2226,#e8ebee);--muted:light-dark(#59626a,#9aa3ab);--line:light-dark(rgba(29,34,38,.14),rgba(232,235,238,.16));--accent:light-dark(#c9201c,#ef4b43)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sky2);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
+</style></head><body>
+<style>
+#stage{position:fixed;inset:0;background:linear-gradient(var(--sky1),var(--sky2))}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.card{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));width:min(300px,calc(100vw - 24px));
+ background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:12px}
+h1{margin:0;font:600 26px/1.05 Fredoka,"Trebuchet MS",sans-serif}
+.meta{font-size:13px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+.label{font-size:13px;color:var(--muted);margin-bottom:6px;display:flex;justify-content:space-between}
+.views{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+button{font:500 13px/1 "IBM Plex Sans",sans-serif;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:8px;min-height:36px;padding:6px 4px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.row{display:flex;gap:6px}.row button{flex:1}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--panel);border:1px solid var(--line);
+ border-radius:999px;padding:7px 14px;font-size:13px;color:var(--muted);white-space:nowrap}
+.hint .s{display:none}
+@media (max-width:520px){h1{font-size:21px}.hint .l{display:none}.hint .s{display:inline}.card{padding:12px;gap:10px}}
+#msg{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--muted);pointer-events:none}
+</style>
+<div id="stage"></div>
+<div class="card">
+  <div><h1>Our house, in bricks</h1><div class="meta" id="meta">Loading the model…</div></div>
+  <div><div class="label">Camera</div><div class="views" id="views"></div></div>
+  <div><div class="label"><span>Build it</span><span id="lv">Whole house</span></div>
+    <input type="range" id="build" min="0" max="40" value="40" aria-label="Show layers up to"></div>
+  <div class="row"><button id="shadows" class="on" aria-pressed="true">Shadows</button><button id="spin">Auto-rotate</button><button id="reset">Reset view</button></div>
+</div>
+<div class="hint"><span class="l">Drag to orbit · Right-drag or two fingers to pan · Scroll or pinch to zoom</span><span class="s">Drag to orbit · Pinch to zoom</span></div>
+<div id="msg">Loading bricks…</div>
+
+<script src="../lib/three.min.js"></script>
+<script src="../lib/OrbitControls.js"></script>
+<script>
+{
+const msg = document.getElementById("msg");
+async function load() {
+  const r = await fetch("model.json");
+  const total = +r.headers.get("content-length") || 0;
+  const rd = r.body.getReader(); const chunks = []; let got = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); got += value.length;
+    msg.textContent = `Loading bricks… ${Math.round(got / 1024)} KB` + (total ? ` of ${Math.round(total / 1024)} KB` : ""); }
+  const buf = new Uint8Array(got); let o = 0; for (const c of chunks) { buf.set(c, o); o += c.length; }
+  return JSON.parse(new TextDecoder().decode(buf));
+}
+function start(D) {
+  if (!window.THREE || !THREE.OrbitControls) throw new Error("no three");
+  const stage = document.getElementById("stage");
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  stage.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(35, 1, 5, 6000);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49; controls.screenSpacePanning = true;
+  controls.minDistance = 40; controls.maxDistance = 1600;
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8f7a, 0.6); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff3e0, 0.95);
+  sun.position.set(-260, 420, 300); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
+  Object.assign(sun.shadow.camera, { left: -330, right: 330, top: 330, bottom: -330, near: 50, far: 1500 });
+  sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.6; scene.add(sun);
+
+  // LDraw space -> scene: 1 LDU = 0.4 mm, Y down -> up, Z flipped, model centred
+  const root = new THREE.Group();
+  root.scale.set(0.4, -0.4, -0.4); root.position.set(-D.nx * 4, 0, D.ny * 4); scene.add(root);
+  const mats = {};
+  for (const [k, [hex, a]] of Object.entries(D.colors)) {
+    const m = new THREE.MeshStandardMaterial({ color: hex, roughness: a < 1 ? 0.15 : (k === "black" || k === "blue" ? 0.62 : 0.4), metalness: 0,
+      side: THREE.DoubleSide, shadowSide: THREE.FrontSide, transparent: a < 1, opacity: a });
+    m.color.convertSRGBToLinear(); mats[k] = m;
+  }
+  const geo = {};
+  for (const [pid, b64] of Object.entries(D.geoms)) {
+    const bin = atob(b64); const n = bin.length / 2; const pos = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v > 32767) v -= 65536; pos[i] = v / 10; }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals(); geo[pid] = g;
+  }
+  const ROT = [[1,0,0,0,1,0,0,0,1],[0,0,1,0,1,0,-1,0,0],[-1,0,0,0,1,0,0,0,-1],[0,0,-1,0,1,0,1,0,0]];
+  const meshes = [];
+  const m4 = new THREE.Matrix4(), sc = new THREE.Matrix4();
+  for (const [key, list] of Object.entries(D.inst)) {
+    const [pid, col] = key.split("|"); const bb = D.bbox[pid];
+    const im = new THREE.InstancedMesh(geo[pid], mats[col], list.length);
+    sc.makeScale(1 - 0.6 / bb[0], 1 - 0.4 / bb[1], 1 - 0.6 / bb[2]);
+    list.forEach(([x, y, z, r], n) => { const R = ROT[r];
+      m4.set(R[0], R[1], R[2], x, R[3], R[4], R[5], y, R[6], R[7], R[8], z, 0, 0, 0, 1); m4.multiply(sc); im.setMatrixAt(n, m4); });
+    im.castShadow = im.receiveShadow = mats[col].opacity === 1; im.userData.ks = list.map(l => l[4]);
+    root.add(im); meshes.push(im);
+  }
+  const studGeo = new THREE.CylinderGeometry(6, 6, 4, 18).translate(0, -2, 0);
+  for (const [col, list] of Object.entries(D.studs)) {
+    const im = new THREE.InstancedMesh(studGeo, mats[col], list.length);
+    list.forEach(([x, y, z], n) => { m4.makeTranslation(x, y, z); im.setMatrixAt(n, m4); });
+    im.castShadow = im.receiveShadow = true; im.userData.ks = list.map(l => l[3]); root.add(im); meshes.push(im);
+  }
+  // baseplates: flat slab (their studs are drawn with the stud instances above)
+  const base = new THREE.Mesh(new THREE.BoxGeometry(64 * 20, 4, 32 * 20).translate(32 * 20, 2, 16 * 20), mats.ltgray);
+  base.receiveShadow = true; root.add(base);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000), new THREE.ShadowMaterial({ opacity: 0.14 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -1.7; ground.receiveShadow = true; scene.add(ground);
+
+  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+  let dirty = true, anim = null;
+  const slider = document.getElementById("build"), lv = document.getElementById("lv");
+  slider.max = D.maxk;
+  slider.value = D.maxk;
+  function showUpTo(K) {
+    for (const im of meshes) { const ks = im.userData.ks; let lo = 0, hi = ks.length; while (lo < hi) { const m = (lo + hi) >> 1; if (ks[m] < K) lo = m + 1; else hi = m; } im.count = lo; }
+    lv.textContent = K >= D.maxk ? "Whole house" : K <= 0 ? "Baseplates" : `Step ${K} of ${D.maxk}`;
+    if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
+    dirty = true;
+  }
+  slider.addEventListener("input", () => showUpTo(+slider.value));
+
+  const target = new THREE.Vector3(0, 25, 0);
+  const VIEWS = [["Corner", [-430, 330, 470]], ["Front", [0, 250, 640]], ["Back", [0, 330, -640]],
+                 ["Pool side", [-640, 300, 40]], ["Garage side", [640, 300, 40]], ["Top", [0.01, 760, 0.01]]];
+  function fit(p) { const v = new THREE.Vector3(...p); const k = camera.aspect < 1 ? 1 + (1 - camera.aspect) * 1.5 : 1; return v.sub(target).multiplyScalar(k).add(target); }
+  function flyTo(p) {
+    const to = fit(p), from = camera.position.clone(), fromT = controls.target.clone(), t0 = performance.now();
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    anim = now => { let k = reduce ? 1 : Math.min(1, (now - t0) / 900); k = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      camera.position.lerpVectors(from, to, k); controls.target.lerpVectors(fromT, target, k); dirty = true; if (k >= 1) anim = null; };
+  }
+  const viewsEl = document.getElementById("views");
+  VIEWS.forEach(([n, p]) => { const b = document.createElement("button"); b.textContent = n; b.id = "view-" + n.toLowerCase().replace(/\s/g, "-");
+    b.addEventListener("click", () => flyTo(p)); viewsEl.appendChild(b); });
+  const shadowsBtn = document.getElementById("shadows");
+  let shadowsOn = true;
+  shadowsBtn.addEventListener("click", () => {
+    shadowsOn = !shadowsOn;
+    shadowsBtn.classList.toggle("on", shadowsOn);
+    shadowsBtn.setAttribute("aria-pressed", shadowsOn);
+    renderer.shadowMap.enabled = shadowsOn;
+    sun.castShadow = shadowsOn;
+    ground.visible = shadowsOn;
+    hemi.intensity = shadowsOn ? 0.6 : 1.15;
+    sun.intensity = shadowsOn ? 0.95 : 0.35;
+    sun.color.setHex(shadowsOn ? 0xfff3e0 : 0xffffff);
+    for (const m of Object.values(mats)) m.needsUpdate = true;
+    if (shadowsOn) renderer.shadowMap.needsUpdate = true;
+    dirty = true;
+  });
+  const spin = document.getElementById("spin");
+  spin.addEventListener("click", () => { controls.autoRotate = !controls.autoRotate; spin.classList.toggle("on", controls.autoRotate); dirty = true; });
+  document.getElementById("reset").addEventListener("click", () => { flyTo(VIEWS[0][1]); slider.value = D.maxk; showUpTo(D.maxk); });
+  controls.addEventListener("start", () => { anim = null; });
+  controls.addEventListener("change", () => { dirty = true; });
+  document.getElementById("meta").textContent = `${D.total.toLocaleString()} real LEGO pieces · two 32×32 baseplates · about 51 × 26 cm`;
+  function resize() { const r = stage.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height);
+    camera.fov = camera.aspect < 0.8 ? 50 : 35; camera.updateProjectionMatrix(); dirty = true; }
+  addEventListener("resize", resize); resize();
+  camera.position.copy(fit(VIEWS[0][1])); controls.target.copy(target); controls.update();
+  window.__setView = (p, t, K) => { anim = null; camera.position.set(...p); controls.target.set(...(t || [0, 25, 0])); controls.update(); showUpTo(K ?? D.maxk); renderer.render(scene, camera); dirty = false; };
+  window.__stop = () => renderer.setAnimationLoop(null);
+  renderer.setAnimationLoop(now => {
+    if (anim) anim(now);
+    if (controls.update() || dirty) { dirty = false; renderer.render(scene, camera); }
+  });
+  msg.hidden = true;
+}
+load().then(start).catch(e => { msg.textContent = "The 3D model couldn't load in this browser (WebGL may be off)."; console.error(e); });
+}
+</script>
+</body></html>
