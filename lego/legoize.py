@@ -4,8 +4,8 @@ Scale: 1 stud = 2 ft, 1 plate = 0.8 ft (a brick is 2.4 ft), so the 61 x 32 stud 
 two 32 x 32 baseplates (64 x 32 studs, with tiled sidewalk/apron borders).
 
   - walls, paving, turf and water: build_house.py's colour layers, voxelized per plate
-  - roofs: rebuilt from the same hip/shed parameters as 18-degree grille slopes (61409), with smooth
-    18-degree slopes (5404) for the solar arrays and flush/1-plate symmetric ridge caps
+  - roofs: rebuilt from the same hip/shed parameters as stepped black tile courses with staggered seams (the
+    house's black laminated architectural shingles), smooth 18-degree slopes (5404) for the solar arrays
   - windows: trans-black with dark interior shadowbox backing; garage door: 4-column trans-clear grid
   - hand-placed: curved corner wall (macaroni bricks), spa, chimney, balcony columns, gates & caps,
     pergola beams, outdoor TV, kitchen/BBQ appliance fronts, furniture, closed umbrella, fire pits
@@ -262,8 +262,11 @@ for col_idx in range(4):
         add("3023", "tclear", gi0 + 2 * col_idx, 11, k_glass, 2, 1, 1, rot=0)
 
 # pergola posts + structural pergola roof (front beam across both posts -> 2x8 rafters to wall -> cross-locked tiles)
+TOWER_J0 = cj(-13.0)                 # stair tower front face (j = 10)
 pg_i0, pg_i1, pg_j0, pg_j1 = ci(40.2), ci(59.4) - 1, cj(-24.6), 11   # i = 32..41 (10 wide), j = 4..11 (8 deep)
-grid[pg_i0 - 1:pg_i1 + 3, pg_j0:pg_j1 + 1, 11:15] = ""
+grid[pg_i0:pg_i1 + 3, pg_j0:pg_j1 + 1, 11:15] = ""
+grid[pg_i0 - 1, pg_j0:TOWER_J0, 11:15] = ""   # stud column beside the tower: clear only in front of it, so the tower's
+                                              # right window jamb (i = pg_i0 - 1, j >= TOWER_J0) stays solid
 for x_i in (pg_i0, pg_i1):
     grid[x_i, pg_j0, 1:11] = "black"; protect[x_i, pg_j0, 1:11] = True
 add("4477", "black", pg_i0, pg_j0, 11, 10, 1, 1, rot=0)              # front header beam spanning both posts
@@ -371,7 +374,19 @@ for rid, (kind, x0, x1, y0, y1, z) in enumerate(ROOFS):
         d_max_even = -2
     roof_meta[rid] = (kind, ni, nj, W, d_max_even, zb_of(z))
 
-def roof_top_for(rid, d):
+ROOF_STYLE = "courses"   # "courses": stepped black tile courses (shingle look); "grille": the old 18-degree grille slopes
+
+
+def roof_top_for(rid, d, i=None, j=None):
+    """(top layer, can_slope) for ring d of roof rid. Shingle courses step 1 plate per stud of run (4.8:12, the
+    same pitch as the 18-degree slopes), capped at the same peak heights; solar cells keep smooth 18-degree slopes."""
+    top, can_slope = _slope_top(rid, d)
+    if ROOF_STYLE == "courses" and not (i is not None and roof_meta[rid][5] >= 20 and solar_cov[i, j] > 0.15):
+        return min(roof_meta[rid][5] + 2 + d, top), False
+    return top, can_slope
+
+
+def _slope_top(rid, d):
     kind, ni, nj, W, d_max_even, zb = roof_meta[rid]
     if d <= d_max_even + 1:
         return zb + 1 + 2 * (d // 2) + 2, True
@@ -393,7 +408,7 @@ for rid, (kind, x0, x1, y0, y1, z) in enumerate(ROOFS):
         for j in range(max(j0, 0), min(j1, NY)):
             ds = {"+i": i - i0, "-i": i1 - 1 - i, "+j": j - j0, "-j": j1 - 1 - j} if kind == "hip" else {"+j": j - j0}
             d = min(ds.values()); dirs = [k_ for k_, v in ds.items() if v == d]
-            top, can_slope = roof_top_for(rid, d)
+            top, can_slope = roof_top_for(rid, d, i, j)
             cur = roof_cells.get((i, j))
             if cur is None or top > cur[0] or (top == cur[0] and zb > cur[1]):
                 roof_cells[(i, j)] = (top, zb, d, dirs, rid, can_slope)
@@ -408,7 +423,7 @@ for rid, (kind, x0, x1, y0, y1, z) in enumerate(ROOFS):
         for j in range(max(j0, 0), min(j1, NY)):
             ds = {"+i": i - i0, "-i": i1 - 1 - i, "+j": j - j0, "-j": j1 - 1 - j} if kind == "hip" else {"+j": j - j0}
             d = min(ds.values()); dirs = [k_ for k_, v in ds.items() if v == d]
-            top, can_slope = roof_top_for(rid, d)
+            top, can_slope = roof_top_for(rid, d, i, j)
             cur = lower.get((i, j))
             if cur is None or top > cur[0]:
                 lower[(i, j)] = (top, zb, d, dirs, rid, can_slope)
@@ -466,11 +481,16 @@ for (i, j, zb), (top, d, dirs, rid) in sorted(slope_cells.items(), key=lambda kv
                 if spec[lo_i:lo_i + 1 + abs(a), lo_j:lo_j + 1 + abs(b), top - 2:top].any(): continue
                 c0, c1 = solar_cov[i, j], solar_cov[q[0], q[1]]
                 use_solar = (zb >= 20) and (min(c0, c1) > 0.15) and (c0 + c1 > 0.85)
+                if ROOF_STYLE == "courses" and not use_solar: continue      # shingle courses: grille slopes only for solar
                 slope18("5404" if use_solar else "61409", "blue" if use_solar else "black", lo_i, lo_j, top - 2, dr)
                 used |= {(i, j, zb), q}; placed_s = True; break
     if not placed_s:
         if spec[i, j, top - 2:top].any(): continue
-        grid[i, j, top - 2] = "black"; roofmask[i, j, top - 2] = True
+        if ROOF_STYLE == "courses":     # unpaired solar-edge cell: finish it as an ordinary shingle course
+            ctop = min(zb + 2 + d, top)
+            grid[i, j, zb:ctop] = "black"; roofmask[i, j, zb:ctop] = True
+        else:
+            grid[i, j, top - 2] = "black"; roofmask[i, j, top - 2] = True
         used.add((i, j, zb))
 print("roof slopes:", sum(1 for s in specials if s["pid"] == "61409"), "grille,",
       sum(1 for s in specials if s["pid"] == "5404"), "smooth solar")
@@ -506,6 +526,11 @@ for (i, j) in pierce:
     k = ks[0] - 1
     while k > 0 and grid[i, j, k] == "":
         grid[i, j, k] = "white"; k -= 1
+    # close holes the roof slab cut into the wall itself (e.g. the stair tower's left window jamb, where the
+    # entry lean-to roof meets the tower face): any gap below the wall's top that isn't hollowed-out interior
+    for k in range(ks[0], ks[-1]):
+        if grid[i, j, k] == "" and not was_interior[i, j, k] and not spec[i, j, k]:
+            grid[i, j, k] = "white"
 
 # uniform dark shadowbox backing 1 stud behind exterior glass panes (only inside hollowed house interior!)
 win_cells = list(zip(*np.where(np.isin(grid, ["tblack", "tclear"]))))
@@ -518,6 +543,13 @@ for (i, j, k) in win_cells:
             while z >= 1 and grid[ni_, nj_, z] == "" and not spec[ni_, nj_, z]:
                 grid[ni_, nj_, z] = "black"; z -= 1
             break
+# stair-tower window: the whole two-story pane gets the same dark backing (its lowest 2 plates sat in front of
+# white wall where the entry roof meets the tower, which read as a pale patch in the glass)
+tw = [i for i in range(NX) if (grid[i, TOWER_J0, 10:28] == "tblack").all()]
+for i in tw:
+    for k in range(10, 28):
+        if grid[i, TOWER_J0 + 1, k] == "white" and not spec[i, TOWER_J0 + 1, k]:
+            grid[i, TOWER_J0 + 1, k] = "black"
 
 # ------------------------------------------------------------------ merge into standard parts
 SIZES1 = {"brick": [1, 2, 3, 4, 6, 8, 10, 12], "plate": [1, 2, 3, 4, 6, 8, 10, 12], "tile": [1, 2, 3, 4, 6, 8]}
@@ -568,7 +600,7 @@ def segment(L, joints, sizes, sup_flags=None):
     return out[::-1]
 
 
-def merge(mask, below, parity, h):
+def merge(mask, below, parity, h, roof2d=None):
     """mask: 2D keys 'col|kind'. Returns list of (i, j, w, d, key)."""
     xl = np.zeros(mask.shape, int); yl = np.zeros(mask.shape, int)
     for j in range(NY):
@@ -598,6 +630,21 @@ def merge(mask, below, parity, h):
             orth_sup = any(0 <= a < NX and 0 <= b < NY and mask[a, b] == key and below[a, b] != 0
                            for a, b in ([(i, j - 1), (i, j + 1), (i, j - 2), (i, j + 2)] if ax == 0
                                         else [(i - 1, j), (i + 1, j), (i - 2, j), (i + 2, j)]))
+            if roof2d is not None and roof2d[i, j] and not same_sup:
+                # shingle-course eave cell: turn it, and the cells between it and the nearest supported cell
+                # inward (up to 5 studs), perpendicular, so one plate runs from the eave back over the wall
+                for da, db in (((0, 1), (0, -1)) if ax == 0 else ((1, 0), (-1, 0))):
+                    path = []
+                    for t in range(1, 6):
+                        a, b = i + da * t, j + db * t
+                        if not (0 <= a < NX and 0 <= b < NY) or mask[a, b] != key: break
+                        path.append((a, b))
+                        if below[a, b] != 0:
+                            orient[i, j] = 1 - ax
+                            for c in path: orient[c] = 1 - ax
+                            break
+                    if orient[i, j] != ax: break
+                continue
             if orth_sup and not same_sup:
                 orient[i, j] = 1 - ax
     # avoid lone 1x1s: join a perpendicular same-colour run when isolated along orient
@@ -651,6 +698,29 @@ def merge(mask, below, parity, h):
                 b_lo = min(b_, b_ + db)
                 out.append((a, b_lo, L, 2, key) if ax == 0 else (b_lo, a, 2, L, key))
                 break
+    # pass 1b (shingle courses): an unsupported eave strip pairs with the strip just inside it even when that strip
+    # is longer - the inner strip is split so the overlap becomes one 2-wide plate, which the next course up
+    # (a long plate resting on supported cells) then holds in place, the way a stepped LEGO roof interlocks
+    if roof2d is not None:
+        valid = sorted(n_ for (a_, n_) in PID["plate"] if a_ == 1)
+        for n, p in enumerate(pieces):
+            ax, a, b_, L, key = p
+            if n in gone or piece_sup(p) > 0 or key != "black|plate": continue
+            c0 = (a, b_) if ax == 0 else (b_, a)
+            if not roof2d[c0] or not ((2, L) in PID["plate"] or L == 1): continue
+            for db in (-1, 1):
+                cand = [m for m, q in enumerate(pieces) if m not in gone and m != n and q[0] == ax and q[2] == b_ + db
+                        and q[4] == key and q[1] <= a and q[1] + q[3] >= a + L]
+                if not cand: continue
+                m = cand[0]; _, ma, mb, mL, _ = pieces[m]
+                left, right = a - ma, ma + mL - (a + L)
+                if (left and left not in valid) or (right and right not in valid): continue
+                gone.add(n); gone.add(m)
+                b_lo = min(b_, b_ + db)
+                out.append((a, b_lo, L, 2, key) if ax == 0 else (b_lo, a, 2, L, key))
+                for s0, n0 in ((ma, left), (a + L, right)):
+                    if n0: out.append((s0, mb, n0, 1, key) if ax == 0 else (mb, s0, 1, n0, key))
+                break
     # pass 2: standard parallel pairing
     for n, (ax, a, b_, L, key) in enumerate(pieces):
         if n in gone: continue
@@ -668,7 +738,41 @@ TILE_PIDS = {"3070b", "3069b", "63864", "2431", "6636", "4162", "3068b", "26603"
 SLOPE_PIDS = {"61409", "5404", "54200"}
 
 
+_seams = defaultdict(set)    # (layer, axis) -> along-run positions where a shingle-course tile ends
+
+
+def shingle_tabs(pieces, k):
+    """Cut long 1-wide black roof-course tiles into 1x2 / 1x3 / 1x4 'tabs' of uneven length, with no seam right
+    above or below a seam in the neighbouring course - the staggered, irregular tab pattern of a laminated
+    architectural shingle (Presidential TL) instead of long smooth bars."""
+    if ROOF_STYLE != "courses":
+        return pieces
+    import random
+    out = []
+    for (i, j, w, d, key) in pieces:
+        L, ax = max(w, d), (0 if w >= d else 1)
+        if key != "black|tile" or min(w, d) != 1 or not roofmask[i, j, k] or L < 3:
+            if key == "black|tile" and min(w, d) == 1:
+                a = i if ax == 0 else j
+                _seams[(k, ax)].update((a, a + L))
+            out.append((i, j, w, d, key)); continue
+        a0 = i if ax == 0 else j
+        rng = random.Random(k * 1009 + a0 * 31 + (j if ax == 0 else i))
+        near = _seams[(k - 1, ax)] | _seams[(k + 1, ax)]
+        cuts, a = [a0], a0
+        while a0 + L - a > 4:
+            opts = [n for n in (2, 3, 4) if a0 + L - (a + n) >= 2 and (a + n) not in near] or \
+                   [n for n in (2, 3, 4) if a0 + L - (a + n) >= 2] or [2]
+            a += rng.choice(opts); cuts.append(a)
+        cuts.append(a0 + L)
+        _seams[(k, ax)].update(cuts)
+        for s0, s1 in zip(cuts, cuts[1:]):
+            out.append((s0, j, s1 - s0, 1, key) if ax == 0 else (i, s0, 1, s1 - s0, key))
+    return out
+
+
 def build():
+    _seams.clear()
     parts = []
     pid_map = np.zeros(grid.shape, np.int32)
     for n_, s_ in enumerate(specials):
@@ -698,7 +802,7 @@ def build():
         tile = tileable(k) & (above == "")
         kinds = np.where(np.isin(lay, list(TRANS)), "|tplate", np.where(tile, "|tile", "|plate"))
         mask = np.where(free, np.char.add(lay.astype(str), kinds), "").astype(object)
-        for (i, j, w, d, key) in merge(mask, below, k % 2, 1):
+        for (i, j, w, d, key) in shingle_tabs(merge(mask, below, k % 2, 1, roofmask[:, :, k] if ROOF_STYLE == "courses" else None), k):
             col, kind = key.split("|")
             parts.append(dict(kind=kind, i=i, j=j, k=k, w=w, d=d, col=col))
             claimed[i:i + w, j:j + d, k] = True
@@ -754,16 +858,44 @@ def build():
     return parts, placed, floating, adj
 
 
+def eave_tie(cellsf, k):
+    """Tie a loose shingle-course eave plate (over open air, e.g. the open side of the outdoor-kitchen alcove)
+    to the next course in: a 1x2 plate (or a 2x2 at a hip corner) that reaches under the next course, whose
+    long plate above then holds it. True if every cell got a tie."""
+    def free(a, b): return 0 <= a < NX and 0 <= b < NY and not spec[a, b, k] and grid[a, b, k] == "black"
+    def higher(a, b): return 0 <= a < NX and 0 <= b < NY and grid[a, b, k + 2] == "black" and roofmask[a, b, k + 2]
+    ok = True
+    for (a, b) in cellsf:
+        if spec[a, b, k]: continue
+        done = False
+        for da, db in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if free(a + da, b + db) and higher(a + da, b + db):
+                add("3023", "black", min(a, a + da), min(b, b + db), k, 1 + abs(da), 1 + abs(db), 1); done = True; break
+        if not done:
+            for da, db in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+                cs = [(a + da, b), (a, b + db), (a + da, b + db)]
+                if all(free(*c) for c in cs) and higher(a + da, b + db):
+                    add("3022", "black", min(a, a + da), min(b, b + db), k, 2, 2, 1); done = True; break
+        ok &= done
+    return ok
+
+
 house2d = HOUSE2D
 for it in range(8):
     parts, placed, floating, adj = build()
     print(f"  pass {it}: {len(placed)} parts, {len(floating)} not attached")
     if not floating: break
     drop_specs = set()
-    for p in floating:
+    for p in sorted(floating, key=lambda p: (p[12] == "tile", p[6])):   # plates (and their eave ties) first
         pid, col, X, Y, Z, rot, k, h, i, j, w, d, kind = p
         if kind == "base": continue
         cellsf = [(a_, b_) for a_ in range(i, i + w) for b_ in range(j, j + d)]
+        if ROOF_STYLE == "courses" and kind == "plate" and col == "black" and all(roofmask[a_, b_, k] for a_, b_ in cellsf) \
+                and eave_tie(cellsf, k):
+            continue
+        if ROOF_STYLE == "courses" and kind == "tile" and col == "black" and k > 0 \
+                and all(roofmask[a_, b_, k] and spec[a_, b_, k - 1] for a_, b_ in cellsf):
+            continue                      # course tile on an eave plate that just got its tie: keep it
         if all(house2d[a_, b_] for a_, b_ in cellsf) and k > 1:
             fillc = "black" if (kind == "slope" or roofmask[i, j, k] or col in TRANS or col == "torange") else col
             for a_, b_ in cellsf:
@@ -776,6 +908,21 @@ for it in range(8):
             for a_, b_ in cellsf:
                 grid[a_, b_, k:k + h] = ""; spec[a_, b_, k:k + h] = False
     specials[:] = [sp for n_, sp in enumerate(specials) if n_ not in drop_specs]
+if ROOF_STYLE == "courses":
+    # a course tile dropped by the repair above leaves bare studs on the roof: cap each with a 1x1 tile
+    top_occ = set()
+    for p in placed:
+        if p[12] == "base": continue
+        cells_ = sorted(band) if p[0] in ("48092", "27507") else [(a_, b_) for a_ in range(p[8], p[8] + p[10]) for b_ in range(p[9], p[9] + p[11])]
+        top_occ |= {(a_, b_, z) for a_, b_ in cells_ for z in range(p[6], p[6] + p[7])}
+    bare = [(a_, b_, p[6] + p[7] - 1) for p in placed if p[1] == "black" and p[12] not in ("tile", "slope", "base")
+            for a_ in range(p[8], p[8] + p[10]) for b_ in range(p[9], p[9] + p[11])
+            if roofmask[a_, b_, p[6] + p[7] - 1] and (a_, b_, p[6] + p[7]) not in top_occ]
+    for (a_, b_, z) in bare:
+        add("3070b", "black", a_, b_, z + 1, 1, 1, 1)
+    if bare:
+        parts, placed, floating, adj = build()
+        assert not floating
 print(f"parts: {len(placed)} ({len(parts)} merged + {len(specials)} special + 2 baseplates); not attached to the base: {len(floating)}")
 
 
