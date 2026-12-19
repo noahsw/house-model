@@ -22,9 +22,10 @@ def _read(name):
 
 
 def test_lego_outputs_are_current(L):
-    """house.ldr and partslist.csv must be regenerated (python lego/legoize.py) when the geometry changes."""
+    """house.ldr, partslist.csv and wantedlist.xml must be regenerated when the geometry changes."""
     assert L.ldr_text() == _read("house.ldr"), "lego/house.ldr is stale: run .venv/bin/python lego/legoize.py"
     assert L.partslist_text() == _read("partslist.csv"), "lego/partslist.csv is stale: run lego/legoize.py"
+    assert L.wantedlist_text() == _read("wantedlist.xml"), "lego/wantedlist.xml is stale: run lego/legoize.py"
 
 
 def test_every_part_connects_to_the_baseplates(L):

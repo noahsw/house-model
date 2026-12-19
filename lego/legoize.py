@@ -836,6 +836,8 @@ def ldr_text():
 
 
 BRICKLINK_ID = {"4032a": "4032", "3062b": "3062", "4589": "4589b"}
+BL_COLOR = {"white": 1, "black": 11, "dkbrown": 120, "nougat": 150, "ltgray": 86, "dkgray": 85,
+            "green": 6, "azure": 156, "blue": 63, "tblack": 251, "tclear": 12, "torange": 98}
 cnt = Counter((p[0], p[1]) for p in placed)
 
 
@@ -846,13 +848,25 @@ def partslist_text():
     return "\n".join(rows) + "\n"
 
 
+def wantedlist_text():
+    """BrickLink XML Wanted List for direct upload at https://www.bricklink.com/v2/wanted/upload.page."""
+    items = ["<INVENTORY>"]
+    for (pid, col), n in sorted(cnt.items(), key=lambda kv: (-kv[1], kv[0])):
+        items.append(
+            f"  <ITEM><ITEMTYPE>P</ITEMTYPE><ITEMID>{BRICKLINK_ID.get(pid, pid)}</ITEMID>"
+            f"<COLOR>{BL_COLOR[col]}</COLOR><MINQTY>{n}</MINQTY></ITEM>"
+        )
+    items.append("</INVENTORY>")
+    return "\n".join(items) + "\n"
+
+
 kinds = Counter(p[12] for p in placed)
 print("by kind:", dict(kinds))
 print("by colour:", dict(Counter(p[1] for p in placed)))
 print("distinct part/colour lots:", len(cnt))
 
 if __name__ == "__main__":
-    for name, text in (("house.ldr", ldr_text()), ("partslist.csv", partslist_text())):
+    for name, text in (("house.ldr", ldr_text()), ("partslist.csv", partslist_text()), ("wantedlist.xml", wantedlist_text())):
         with open(os.path.join(HERE, name), "w") as f:
             f.write(text)
-    print("wrote lego/house.ldr and lego/partslist.csv")
+    print("wrote lego/house.ldr, lego/partslist.csv, and lego/wantedlist.xml")
