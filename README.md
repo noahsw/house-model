@@ -17,11 +17,11 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 ## LEGO version
 
-The same house as a buildable LEGO model: **2,259 real parts** on two 32 x 32 baseplates, framed across the full 64 x 32 studs (about 51 x 26 cm). Scale is 1 stud = 2 ft and 1 plate = 0.8 ft.
+The same house as a buildable LEGO model: **2,348 real parts** on two 32 x 32 baseplates, framed across the full 64 x 32 studs (about 51 x 26 cm). Scale is 1 stud = 2 ft and 1 plate = 0.8 ft.
 
-- **Viewer:** [`lego/index.html`](lego/index.html) has camera presets and a *Build it* slider that adds one build step at a time. It draws the real LDraw part geometry, so it shows exactly what's in the Studio file.
+- **Viewer:** [`lego/index.html`](lego/index.html) has camera presets, a *Build it* slider that adds one build step at a time, and *Lift the roof* / *Lift upstairs* buttons that swing those sections open on their hinges. It draws the real LDraw part geometry, so it shows exactly what's in the Studio file.
 - **Studio file:** [`lego/house.ldr`](lego/house.ldr) is an LDraw model that opens in BrickLink Studio. Under-hung soffit plates step together with the bridging layer above so nothing floats mid-build.
-- **Parts list:** [`lego/partslist.csv`](lego/partslist.csv) lists BrickLink item numbers, colour names and quantities (153 lots).
+- **Parts list:** [`lego/partslist.csv`](lego/partslist.csv) lists BrickLink item numbers, colour names and quantities (160 lots).
 
 ```bash
 .venv/bin/python lego/legoize.py        # -> lego/house.ldr, lego/partslist.csv (~3 s)
@@ -32,7 +32,15 @@ The same house as a buildable LEGO model: **2,259 real parts** on two 32 x 32 ba
 
 - Walls, paving, turf and water come from the colour layers, voxelized per plate, with a tiled sidewalk/apron border framing all 64 x 32 studs.
 - Roofs are rebuilt from the same hip/shed parameters as stepped courses of black tiles, read as the house's black Presidential TL (laminated architectural) shingles: each course steps up one plate per stud of run (about 4.8:12 against the real 4:12, the same pitch the old 18° slopes had), so every course leaves a dark shadow line, and the course tiles are cut into uneven 1x2 / 1x3 / 1x4 "tabs" whose seams never line up with the course above or below. Peak heights are unchanged. The solar arrays keep smooth dark blue 18° slopes (5404), with the gap preserved between the two west arrays. Eave courses that overhang open air (the outdoor-kitchen alcove, hip corners) are tied in with a 1x2 or 2x2 plate that reaches under the next course. `ROOF_STYLE = "grille"` in `legoize.py` brings back the old 18° grille slopes (61409).
-- Windows are trans-black over a dark interior shadowbox backing, with a dark sill under each west window; the 5 in frames themselves are too thin for 2 ft studs. The garage door is a 4-column grid of 1x2 trans-clear plates between dark brown rails and stacked-stone piers.
+- The roof and the upstairs open on hinges along the back wall, so you can look inside:
+  - The model is three sections that never stud-connect to each other: the ground floor (up to the second-floor line, plus the low roofs), the upstairs (the second floor, with the chimney and the stair tower up to the roof line) and the roof (with the tops of the stair tower and chimney). Every top another section rests on is tiled, so the sections lift apart.
+  - A row of white 1x2 hinges (3937 base + 3938 top plate) runs along the back wall under each section: 17 under the upstairs, 15 under the roof.
+  - The upstairs stands on a white plate slab (the second floor), the roof on a black plate deck, and both floors have wood-colour (Medium Nougat) tile floors. The rooms are open shells for now; interior walls and furniture need the floor plans.
+  - The roof opens to 90°, where its back eave lands on the upstairs' back wall. It tips past its balance point at about 77°, so it stays open.
+  - The upstairs opens to about 74°, where a ledge behind its back wall lands on five 2x3 pads sticking out of the ground-floor back wall. That's past its balance point (about 60° with the roof closed on it), so it stays open, and short of the point where a closed roof would tip open by itself (about 77°). Both balance points are estimates from part volumes, not weighed.
+  - The 2-storey stair-tower window splits at both seams, and the second-floor slab shows as a white band across it. The header over the big front glass and the balcony's slab hang from the upstairs, so they lift with it. The chimney stands against the upstairs' west wall (a short chase fills the old gap) and lifts with it.
+  - `hinge_clashes()` in `legoize.py` swings the sections and reports any part that runs into another.
+- Windows are trans-black; outside the upstairs footprint they keep a dark interior shadowbox backing, with a dark sill under each west window; the 5 in frames themselves are too thin for 2 ft studs. The garage door is a 4-column grid of 1x2 trans-clear plates between dark brown rails and stacked-stone piers.
 - Stacked stone is Medium Nougat, which matches the caramel filament. Trim bands snap onto the wall face so they run unbroken.
 - Paving, water, dark trim, perimeter wall coping and wall tops among the roofs are smooth tiles. Turf keeps its studs.
 - Some features are placed by hand:
@@ -48,7 +56,8 @@ Known gaps:
 - The street strip in front of the sidewalk is left off.
 - The curved wall's radius is 4 studs, which is the largest macaroni brick; the real wall is about 5 studs.
 - Hips and valleys are stepped (each course turns the corner one plate higher), not true diagonal lines.
-- The connection check is about topology (stud to stud, plus wheels on their wheel pins), not strength.
+- The connection check is about topology (stud to stud, plus wheels on their wheel pins and hinge tops on their bases), not strength. The hinges are the classic free-turning 1x2 kind, so the sections rest on their stops rather than holding any angle.
+- The rooms have no interior walls or furniture yet.
 
 ## Tests
 
@@ -64,7 +73,7 @@ The suite takes about 15 s. It checks that:
 - patio furniture doesn't collide, and the armchair faces the sectional's corner;
 - the 3MF is well formed and `model.js` isn't stale;
 - no private words (stored as hashes) or local paths appear in tracked files.
-- the LEGO outputs are current, no two parts share a cell, every part connects to the baseplates at every build step, part/colour combinations are obtainable, and the viewer data matches `lego/house.ldr`.
+- the LEGO outputs are current, no two parts share a cell, every part connects to the baseplates at every build step, the sections only meet at their hinges and swing to their stops without hitting anything, part/colour combinations are obtainable, and the viewer data matches `lego/house.ldr`.
 
 If Bambu Studio is installed, `tests/test_bambu_slice.py` also slices all three plates with the real CLI and fails if any support is generated. CI runs everything except the slice.
 

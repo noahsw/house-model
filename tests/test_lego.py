@@ -85,7 +85,7 @@ def test_every_build_step_is_connected(L):
             return x
         for pos, n in enumerate(idx):
             p = L.placed[n]
-            if p[12] in ("tile", "slope"):
+            if p[12] in ("tile", "slope", "hinge"):
                 continue
             for a, b in cells_of(p):
                 m = occ.get((a, b, p[6] + p[7]))
@@ -96,9 +96,46 @@ def test_every_build_step_is_connected(L):
             assert L.part_steps[a] == L.part_steps[b], "a wheel is placed at another step than its wheel-pin plate"
             if a in where and b in where:
                 par[find(where[a])] = find(where[b])
+        for a, b in L.hinge_pairs:         # a hinge top plate turns on its base: the only joint between sections
+            if a in where and b in where:
+                par[find(where[a])] = find(where[b])
         roots = {find(pos) for pos, n in enumerate(idx) if L.placed[n][12] == "base"}
         floating = [L.placed[idx[pos]][0] for pos in range(len(idx)) if find(pos) not in roots]
         assert not floating, f"step {s} places {len(floating)} mid-air parts: {floating[:5]}"
+
+
+def test_sections_lift_apart(L):
+    """The ground floor, the upstairs and the roof never clutch each other through studs: every top that another
+    section rests on is tiled, so the roof and the upstairs can swing open on their hinges."""
+    assert not L.seam_contacts, f"{len(L.seam_contacts)} stud joints between sections, e.g. " + \
+        str([(L.placed[a][0], L.placed[a][8:10], L.placed[a][6]) for a, b in L.seam_contacts[:5]])
+    assert len(L.hinge_pairs) == 32
+    for top, base in L.hinge_pairs:
+        assert L.place_mods[top] == L.place_mods[base] + 1, "a hinge must join a section to the one under it"
+
+
+def test_hinged_sections_swing_clear(L):
+    """The roof swings 90 degrees and the upstairs (with the roof closed or open) swings to its stop without running
+    into anything, and each stops there: a couple of degrees further, its stop lands on the wall or pads below."""
+    up, roof = L.OPEN_DEG[1], L.OPEN_DEG[2]
+    for a in range(0, roof + 1, 5):
+        assert not L.hinge_clashes(0, a), f"the roof hits something at {a} degrees"
+    for a in list(range(0, up, 5)) + [up]:
+        assert not L.hinge_clashes(a, 0), f"the upstairs (roof closed) hits something at {a} degrees"
+        assert not L.hinge_clashes(a, roof), f"the upstairs (roof open) hits something at {a} degrees"
+    assert L.hinge_clashes(0, roof + 2), "the roof has no stop"
+    hits = L.hinge_clashes(up + 2, 0)
+    assert hits and {L.placed[m][0] for _, m in hits} == {"3021"}, "the upstairs should stop on its pads"
+
+
+def test_open_poses_keep_parts_in_place(L):
+    """ldr_text's open poses only move the swinging sections."""
+    import numpy as np
+    for n in range(len(L.placed)):
+        P, R = L.pose(n, L.OPEN_DEG[1], L.OPEN_DEG[2])
+        if L.place_mods[n] == 0:
+            assert np.allclose(P, L.placed[n][2:5])
+    assert len(L.ldr_text(L.OPEN_DEG[1], 0).splitlines()) == len(L.ldr_text().splitlines())
 
 
 UNOBTAINABLE = {

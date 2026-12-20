@@ -40,6 +40,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
   <div><div class="label">Camera</div><div class="views" id="views"></div></div>
   <div><div class="label"><span>Build it</span><span id="lv">Whole house</span></div>
     <input type="range" id="build" min="0" max="40" value="40" aria-label="Show layers up to"></div>
+  <div><div class="label">Look inside</div><div class="row"><button id="open-roof" aria-pressed="false">Lift the roof</button><button id="open-up" aria-pressed="false">Lift upstairs</button></div></div>
   <div class="row"><button id="shadows" class="on" aria-pressed="true">Shadows</button><button id="spin">Auto-rotate</button><button id="reset">Reset view</button></div>
 </div>
 <div class="hint"><span class="l">Drag to orbit · Right-drag or two fingers to pan · Scroll or pinch to zoom</span><span class="s">Drag to orbit · Pinch to zoom</span></div>
@@ -95,21 +96,35 @@ function start(D) {
   }
   const ROT = [[1,0,0,0,1,0,0,0,1],[0,0,1,0,1,0,-1,0,0],[-1,0,0,0,1,0,0,0,-1],[0,0,-1,0,1,0,1,0,0]];
   const meshes = [];
+  // sections: 0 ground floor, 1 upstairs, 2 roof. Each swings on its hinge line (along X) at the back wall;
+  // the roof rides on the upstairs.
+  const holders = [root], pivots = {};
+  for (const sec of ["1", "2"]) {
+    const [hy, hz] = D.hinges[sec];
+    const pivot = new THREE.Group(); pivot.position.set(0, hy, hz);
+    const inner = new THREE.Group(); inner.position.set(0, -hy, -hz);
+    pivot.add(inner); holders[holders.length - 1].add(pivot); holders.push(inner); pivots[sec] = pivot;
+  }
   const m4 = new THREE.Matrix4(), sc = new THREE.Matrix4();
-  for (const [key, list] of Object.entries(D.inst)) {
+  const bySection = list => [0, 1, 2].map(sec => list.filter(l => l[l.length - 1] === sec)).map((l, sec) => [sec, l]).filter(([, l]) => l.length);
+  for (const [key, all] of Object.entries(D.inst)) {
     const [pid, col] = key.split("|"); const bb = D.bbox[pid];
-    const im = new THREE.InstancedMesh(geo[pid], mats[col], list.length);
     sc.makeScale(1 - 0.6 / bb[0], 1 - 0.4 / bb[1], 1 - 0.6 / bb[2]);
-    list.forEach(([x, y, z, r], n) => { const R = ROT[r];
-      m4.set(R[0], R[1], R[2], x, R[3], R[4], R[5], y, R[6], R[7], R[8], z, 0, 0, 0, 1); m4.multiply(sc); im.setMatrixAt(n, m4); });
-    im.castShadow = im.receiveShadow = mats[col].opacity === 1; im.userData.ks = list.map(l => l[4]);
-    root.add(im); meshes.push(im);
+    for (const [sec, list] of bySection(all)) {
+      const im = new THREE.InstancedMesh(geo[pid], mats[col], list.length);
+      list.forEach(([x, y, z, r], n) => { const R = ROT[r];
+        m4.set(R[0], R[1], R[2], x, R[3], R[4], R[5], y, R[6], R[7], R[8], z, 0, 0, 0, 1); m4.multiply(sc); im.setMatrixAt(n, m4); });
+      im.castShadow = im.receiveShadow = mats[col].opacity === 1; im.userData.ks = list.map(l => l[4]);
+      holders[sec].add(im); meshes.push(im);
+    }
   }
   const studGeo = new THREE.CylinderGeometry(6, 6, 4, 18).translate(0, -2, 0);
-  for (const [col, list] of Object.entries(D.studs)) {
-    const im = new THREE.InstancedMesh(studGeo, mats[col], list.length);
-    list.forEach(([x, y, z], n) => { m4.makeTranslation(x, y, z); im.setMatrixAt(n, m4); });
-    im.castShadow = im.receiveShadow = true; im.userData.ks = list.map(l => l[3]); root.add(im); meshes.push(im);
+  for (const [col, all] of Object.entries(D.studs)) {
+    for (const [sec, list] of bySection(all)) {
+      const im = new THREE.InstancedMesh(studGeo, mats[col], list.length);
+      list.forEach(([x, y, z], n) => { m4.makeTranslation(x, y, z); im.setMatrixAt(n, m4); });
+      im.castShadow = im.receiveShadow = true; im.userData.ks = list.map(l => l[3]); holders[sec].add(im); meshes.push(im);
+    }
   }
   // baseplates: flat slab (their studs are drawn with the stud instances above)
   const base = new THREE.Mesh(new THREE.BoxGeometry(64 * 20, 4, 32 * 20).translate(32 * 20, 2, 16 * 20), mats.ltgray);
@@ -159,6 +174,29 @@ function start(D) {
     if (shadowsOn) renderer.shadowMap.needsUpdate = true;
     dirty = true;
   });
+  // lift the roof / the upstairs on their hinges (the upstairs stops short of upright, on its stop pads)
+  const open = { "1": 0, "2": 0 }, want = { "1": 0, "2": 0 };
+  let swing = null;
+  function applyOpen() {
+    for (const sec of ["1", "2"]) pivots[sec].rotation.x = -open[sec] * Math.PI / 180;
+    if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
+    dirty = true;
+  }
+  function swingTo() {
+    const from = { ...open }, t0 = performance.now(), reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    swing = now => { let k = reduce ? 1 : Math.min(1, (now - t0) / 1100); k = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      for (const sec of ["1", "2"]) open[sec] = from[sec] + (want[sec] - from[sec]) * k;
+      applyOpen(); if (k >= 1) swing = null; };
+  }
+  for (const [id, sec] of [["open-up", "1"], ["open-roof", "2"]]) {
+    const b = document.getElementById(id);
+    b.addEventListener("click", () => {
+      want[sec] = want[sec] ? 0 : D.hinges[sec][2];
+      b.classList.toggle("on", !!want[sec]); b.setAttribute("aria-pressed", !!want[sec]);
+      swingTo();
+    });
+  }
+  window.__setOpen = (up, roof) => { swing = null; want["1"] = open["1"] = up; want["2"] = open["2"] = roof; applyOpen(); renderer.render(scene, camera); dirty = false; };
   const spin = document.getElementById("spin");
   spin.addEventListener("click", () => { controls.autoRotate = !controls.autoRotate; spin.classList.toggle("on", controls.autoRotate); dirty = true; });
   document.getElementById("reset").addEventListener("click", () => { flyTo(VIEWS[0][1]); slider.value = D.maxk; showUpTo(D.maxk); });
@@ -173,6 +211,7 @@ function start(D) {
   window.__stop = () => renderer.setAnimationLoop(null);
   renderer.setAnimationLoop(now => {
     if (anim) anim(now);
+    if (swing) swing(now);
     if (controls.update() || dirty) { dirty = false; renderer.render(scene, camera); }
   });
   msg.hidden = true;

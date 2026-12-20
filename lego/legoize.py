@@ -6,7 +6,8 @@ two 32 x 32 baseplates (64 x 32 studs, with tiled sidewalk/apron borders).
   - walls, paving, turf and water: build_house.py's colour layers, voxelized per plate
   - roofs: rebuilt from the same hip/shed parameters as stepped black tile courses with staggered seams (the
     house's black laminated architectural shingles), smooth 18-degree slopes (5404) for the solar arrays
-  - windows: trans-black with dark interior shadowbox backing; garage door: 4-column trans-clear grid
+  - windows: trans-black (with a dark shadowbox backing outside the rooms that open); garage door: 4-column trans-clear grid
+  - the roof and the upstairs swing open on hinges along the back wall (three sections joined only by hinges)
   - hand-placed: curved corner wall (macaroni bricks), spa, chimney, balcony columns, gates & caps,
     pergola beams, outdoor TV, kitchen/BBQ appliance fronts, furniture, closed umbrella, fire pits
   - bricks/plates/tiles merged in running bond; exposed paving, water, trim and wall tops get tiles
@@ -147,8 +148,9 @@ for i in range(ci(39.0), ci(61.5) + 1):
 
 # SW balcony: crisp overhanging box (k=10..17) + all 7 columns (4 south + SW corner + 2 west) + trans-black balcony doors
 bi0, bi1 = ci(-0.3), ci(8.5)         # i = 12..16
-bj0, bj1 = cj(7.5), cj(24.4)         # j = 20..29
+bj0, bj1 = cj(7.5), cj(24.4) - 1     # j = 20..28: flush with the back wall, so nothing sits behind the upstairs hinge line
 grid[bi0:bi1 + 1, bj0:bj1 + 1, 10:18] = ""
+grid[bi0:bi1 + 1, bj1 + 1, 10:25] = ""   # nothing of the balcony behind the back wall line
 for i in range(bi0, bi1 + 1):
     for j in range(bj0, bj1 + 1):
         edge = (i == bi0) or (j == bj1) or (j == bj0 and i < bi1)
@@ -157,7 +159,9 @@ for i in range(bi0, bi1 + 1):
             grid[i, j, 10] = "dkbrown"; protect[i, j, 10] = True
             grid[i, j, 14:17] = "white"; protect[i, j, 14:17] = True
             grid[i, j, 17] = "dkbrown"; protect[i, j, 17] = True
-for (ci_, cj_) in [(bi0, 21), (bi0, 23), (bi0, 25), (bi0, 27), (bi0, bj1), (bi0 + 2, bj1), (bi1, bj1)]:
+# the back columns stand one stud in from the back edge: the roof's hinge line runs along j = bj1 and its eave
+# swings down through the top of anything standing on that row
+for (ci_, cj_) in [(bi0, 21), (bi0, 23), (bi0, 25), (bi0, 27), (bi0 + 2, bj1 - 1), (bi1, bj1)]:
     grid[ci_, cj_, 14:25] = "white"; protect[ci_, cj_, 14:25] = True
 # recessed balcony east wall (i = bi1 = 16) with glass balcony doors (j = 22..26) and window (j = 27)
 grid[bi1, 21:29, 14:25] = "white"; protect[bi1, 21:29, 14:25] = True
@@ -242,6 +246,7 @@ def add(pid, col, i, j, k, w, d, h, rot=None, origin="top", xz=None):
     specials.append(dict(pid=pid, col=col, i=i, j=j, k=k, w=w, d=d, h=h, rot=rot, origin=origin, xz=xz))
     grid[i:i + w, j:j + d, k:k + h] = col
     spec[i:i + w, j:j + d, k:k + h] = True
+    return specials[-1]
 SLOPE_ROT = {"+j": 0, "+i": 1, "-j": 2, "-i": 3}
 def cheese(col, i, j, k, rise, xz=None):
     add("54200", col, i, j, k, 1, 1, 2, SLOPE_ROT[rise], "bottom", xz=xz)
@@ -590,29 +595,193 @@ for (i, j) in pierce:
         if grid[i, j, k] == "" and not was_interior[i, j, k] and not spec[i, j, k]:
             grid[i, j, k] = "white"
 
-# uniform dark shadowbox backing 1 stud behind exterior glass panes (only inside hollowed house interior!)
+# ------------------------------------------------------------------ the part of the house that opens
+# Upstairs footprint: every column with upstairs wall in it (walls, balcony parapet, chimney, stair tower; low roofs
+# don't count), plus everything those walls enclose. The roof hinges open over it and the upstairs hinges open
+# over the rooms below it, so its rooms get floors and no shadowbox.
+upw = np.zeros((NX, NY), bool)
+for k in range(14, 25):
+    upw |= (grid[:, :, k] != "") & ~roofmask[:, :, k]
+def fill_holes(m):
+    """Cells of m plus every cell that m encloses (4-connected flood from the border)."""
+    out = np.zeros_like(m); dq = deque()
+    for i in range(NX):
+        for j in range(NY):
+            if (i in (0, NX - 1) or j in (0, NY - 1)) and not m[i, j]:
+                out[i, j] = True; dq.append((i, j))
+    while dq:
+        i, j = dq.popleft()
+        for a, b in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+            if 0 <= a < NX and 0 <= b < NY and not m[a, b] and not out[a, b]:
+                out[a, b] = True; dq.append((a, b))
+    return ~out
+UP_FULL = fill_holes(upw)
+
+# uniform dark shadowbox backing 1 stud behind exterior glass panes (only inside hollowed house interior, and not
+# under or inside the upstairs: those rooms are seen from above when the roof or the upstairs swings open)
 win_cells = list(zip(*np.where(np.isin(grid, ["tblack", "tclear"]))))
 for (i, j, k) in win_cells:
     if k < 1: continue
     for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         ni_, nj_ = i + di, j + dj
-        if 0 <= ni_ < NX and 0 <= nj_ < NY and was_interior[ni_, nj_, k] and not spec[ni_, nj_, k]:
+        if 0 <= ni_ < NX and 0 <= nj_ < NY and was_interior[ni_, nj_, k] and not spec[ni_, nj_, k] and not UP_FULL[ni_, nj_]:
             z = k
             while z >= 1 and grid[ni_, nj_, z] == "" and not spec[ni_, nj_, z]:
                 grid[ni_, nj_, z] = "black"; z -= 1
             break
 # stair-tower window: the whole two-story pane gets the same dark backing (its lowest 2 plates sat in front of
 # white wall where the entry roof meets the tower, which read as a pale patch in the glass)
-tw = [i for i in range(NX) if (grid[i, TOWER_J0, 10:28] == "tblack").all()]
+tw = [i for i in range(NX) if (grid[i, TOWER_J0, 10:28] == "tblack").all() and not UP_FULL[i, TOWER_J0 + 1]]
 for i in tw:
     for k in range(10, 28):
         if grid[i, TOWER_J0 + 1, k] == "white" and not spec[i, TOWER_J0 + 1, k]:
             grid[i, TOWER_J0 + 1, k] = "black"
 
+# ------------------------------------------------------------------ hinged sections: the roof and the upstairs open
+# The model is three sections that never stud-connect to each other:
+#   0  ground floor: everything up to layer 12, plus the low roofs and everything outside the upstairs footprint
+#   1  upstairs: layers 13..24 over the upstairs footprint (with the chimney and the stair tower at that height)
+#   2  roof: layers 25 and up (with the tops of the stair tower and the chimney)
+# A row of 1x2 hinges (3937 base + 3938 top plate) along the back wall joins each section to the one below, so the
+# roof swings up and back to show the upstairs rooms and the upstairs swings up and back to show the rooms below.
+# Every top that another section rests on is tiled, so the sections lift apart.
+# Stops: the roof opens to 90 degrees, where its back eave lands on the upstairs' back wall (it tips past its own
+# balance point, about 77 degrees, so it stays open). The upstairs stops at about 72 degrees, where a ledge behind
+# its back wall lands on five pads sticking out of the ground-floor back wall: past its balance point (about 60
+# degrees, with the roof closed on it) so it stays open, but short of where the closed roof would tip open by
+# itself (about 77 degrees). The balance points are estimates from part volumes, not weighed.
+UP_K, ROOF_K = 13, 25            # first layer of the upstairs and of the roof
+HJ = bj1                         # the hinge row: the back wall (j = 28, back face at j = 29)
+HINGE_H = 10                     # the 3937/3938 pivot is 10 LDU below the top of the 3938 plate, mid-stud
+HINGE_AXES = {1: (HJ + 0.5, UP_K * 8 - HINGE_H), 2: (HJ + 0.5, ROOF_K * 8 - HINGE_H)}   # (j in studs, height in LDU)
+OPEN_DEG = {1: 74, 2: 90}        # where each section comes to rest on its stop (checked by tests/test_lego.py)
+
+# chimney chase: the chimney stands a stud off the upstairs west wall; close that gap so the chimney lifts with
+# the upstairs (left on the ground floor it would be in the way of the wall in front of it as that swings up)
+chim_i = sorted({c[0] for c in CHIM}); chim_j = sorted({c[1] for c in CHIM})
+for j_ in chim_j:
+    i_ = chim_i[-1] + 1
+    for k in range(UP_K, ROOF_K):
+        if grid[i_, j_, k] == "" and not spec[i_, j_, k]: grid[i_, j_, k] = "white"
+UPPER2D = UP_FULL.copy()
+for (i_, j_) in CHIM: UPPER2D[i_, j_] = True
+for j_ in chim_j: UPPER2D[chim_i[-1] + 1, j_] = True
+
+MOD = np.zeros(grid.shape, np.int8)
+MOD[UPPER2D, UP_K:ROOF_K] = 1
+MOD[:, :, ROOF_K:] = 2
+# anything under the upstairs footprint that hangs from it with air underneath (the header over the front glass,
+# the balcony's slab) is part of the upstairs: on the ground floor it would have nothing to stand on
+for i in range(NX):
+    for j in range(NY):
+        if not UPPER2D[i, j] or grid[i, j, UP_K - 1] == "" or spec[i, j, UP_K - 1]: continue
+        k0 = UP_K - 1
+        while k0 - 1 >= 1 and grid[i, j, k0 - 1] != "" and not spec[i, j, k0 - 1]: k0 -= 1
+        if k0 - 1 >= 1:
+            MOD[i, j, k0:UP_K] = 1
+FORCE_PLATE = np.zeros(grid.shape, bool)   # layers that hold a section together: plates, never bricks or tiles
+FLOOR = np.zeros(grid.shape, bool)         # room floors: tiled where nothing stands on them
+
+# upstairs floor: a white plate slab on layer 13 under the whole upstairs (walls stand on it, so it ties every wall,
+# the stair tower and the chimney into one piece) and wood-colour tiles on layer 14 in the rooms (light gray on the
+# balcony)
+lo_i = [i for i in range(NX) if UPPER2D[i, HJ]]
+grid[UPPER2D, UP_K] = "white"
+roofmask[UPPER2D, UP_K] = False
+FORCE_PLATE[UPPER2D, UP_K] = True
+# outer walls stand on the slab: close any gap between the slab and a wall or window above it (a window that sat
+# on the old solid mass would otherwise leave a slot in the wall)
+for i in range(1, NX - 1):
+    for j in range(1, NY - 1):
+        if not UPPER2D[i, j] or all(UPPER2D[a, b] for a, b in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1))): continue
+        above = [k for k in range(UP_K + 1, ROOF_K) if grid[i, j, k] != ""]
+        if above and above[0] > UP_K + 1 and not spec[i, j, UP_K + 1:above[0]].any():
+            grid[i, j, UP_K + 1:above[0]] = "white"
+for i in range(NX):
+    for j in range(NY):
+        if UPPER2D[i, j] and grid[i, j, UP_K + 1] == "" and not spec[i, j, UP_K + 1]:
+            balc = bi0 < i < bi1 and bj0 < j < bj1
+            grid[i, j, UP_K + 1] = "ltgray" if balc else "nougat"; FLOOR[i, j, UP_K + 1] = True
+# ground-floor rooms: wood-colour floor tiles on layer 1 (the white floor slab under the hollow rooms)
+for i in range(NX):
+    for j in range(NY):
+        if HOUSE2D[i, j] and grid[i, j, 1] == "white" and grid[i, j, 2] == "" and not spec[i, j, 1:3].any():
+            grid[i, j, 1] = "nougat"; FLOOR[i, j, 1] = True
+
+# roof deck: a black plate layer on layer 25 under the whole roof (the roof courses, the solar slopes, the top of the
+# stair tower and the chimney all stand on it). Stair-tower walls that carry on up keep their colour, as does glass.
+DECK = fill_holes((grid[:, :, ROOF_K] != "") | UPPER2D)
+for i in range(NX):
+    for j in range(NY):
+        if not DECK[i, j]: continue
+        c, up = grid[i, j, ROOF_K], grid[i, j, ROOF_K + 1]
+        if c in TRANS: continue
+        if (i, j) not in CHIM and c in ("white", "dkbrown", "nougat"):
+            if up == "":     # the stair tower's base ring around its walls: a roof tile over its deck plate
+                grid[i, j, ROOF_K + 1] = "black"; roofmask[i, j, ROOF_K + 1] = True
+            elif not roofmask[i, j, ROOF_K + 1]:
+                continue                  # stair-tower walls that carry on up
+        if c == "" and not (grid[i, j, ROOF_K + 1:] != "").any():
+            continue                      # open sky: no deck where nothing covers it
+        grid[i, j, ROOF_K] = "black"; roofmask[i, j, ROOF_K] = True
+        FORCE_PLATE[i, j, ROOF_K] = True
+
+# a deck plate at the deck's outer edge with nothing on it would show bare studs: roof tile on top
+edge_caps = [(i, j) for i in range(1, NX - 1) for j in range(1, NY - 1)
+             if FORCE_PLATE[i, j, ROOF_K] and grid[i, j, ROOF_K + 1] == ""
+             and any(grid[a, b, ROOF_K] == "" for a, b in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)))]
+for (i, j) in edge_caps:
+    grid[i, j, ROOF_K + 1] = "black"; roofmask[i, j, ROOF_K + 1] = True
+
+# the roof's back eave runs right over the hinge row: tie it to the deck with 2-wide plates across the hinge line
+# (the hinge top plates clip into these from below, and the eave is the roof's stop)
+# (where the balcony roof's eave reaches a stud further back, the plates cover the last two rows instead)
+ev_i = [i for i in range(NX) if DECK[i, HJ] and DECK[i, HJ + 1]]
+i = ev_i[0]
+while i <= ev_i[-1]:
+    j0 = HJ + 1 if DECK[i, HJ + 2] else HJ
+    run = 1
+    while i + run <= ev_i[-1] and bool(DECK[i + run, HJ + 2]) == (j0 == HJ + 1) and run < 4: run += 1
+    n = 4 if run == 4 else (2 if run in (2, 3) else 1)
+    if n == 1: add("3023", "black", i, j0, ROOF_K, 1, 2, 1)
+    else: add({4: "3020", 2: "3022"}[n], "black", i, j0, ROOF_K, n, 2, 1)
+    i += n
+
+# the hinge rows: 3937 bases on two layers + 3938 tops on the third, every 2 studs along the back wall
+hinge_links = []                 # (base special, top special) pairs, tied together in build() like wheel pins
+def hinge_row(i0, i1, k, lower, upper):
+    for i in range(i0, i1 - 1, 2):
+        grid[i:i + 2, HJ, k:k + 3] = ""; spec[i:i + 2, HJ, k:k + 3] = False; roofmask[i:i + 2, HJ, k:k + 3] = False
+        b = add("3937", "white", i, HJ, k, 2, 1, 2, rot=0); b["y"] = -(k + 3) * 8; b["mod"] = lower
+        t = add("3938", "white", i, HJ, k + 2, 2, 1, 1, rot=0); t["mod"] = upper; t["hinge_base"] = b
+        MOD[i:i + 2, HJ, k:k + 2] = lower; MOD[i:i + 2, HJ, k + 2] = upper
+up_i = [i for i in range(NX) if UPPER2D[i, HJ] and grid[i, HJ, UP_K - 1] != ""]
+hinge_row(up_i[0], up_i[-1] + 1, UP_K - 3, 0, 1)
+rf_i = [i for i in range(NX) if UPPER2D[i, HJ] and grid[i, HJ, ROOF_K - 1] != "" and grid[i, HJ, ROOF_K - 4] != ""]
+hinge_row(rf_i[0], rf_i[-1] + 1, ROOF_K - 3, 1, 2)
+print("hinges:", len(up_i) // 2, "upstairs,", len(rf_i) // 2, "roof")
+
+# the upstairs' stop: a ledge one stud deep behind the upstairs back wall, one plate above the floor line (2-wide
+# plates through the wall's bottom layer, with tiles on top), lands on five 2x3 pads that stick two studs out of the
+# ground-floor back wall five plates further down (through the wall where it has no window)
+i = lo_i[0]
+while i <= lo_i[-1]:
+    n = 4 if lo_i[-1] + 1 - i >= 4 else 2
+    add({4: "3020", 2: "3022"}[n], "white", i, HJ, UP_K + 1, n, 2, 1)
+    grid[i:i + n, HJ + 1, UP_K + 2] = "white"
+    MOD[i:i + n, HJ + 1, UP_K + 1:UP_K + 3] = 1
+    i += n
+PAD_K = UP_K - 5
+pad_i = [i for i in range(lo_i[0], lo_i[-1]) if (grid[i:i + 2, HJ, PAD_K - 1:PAD_K + 2] == "white").all()
+         and not spec[i:i + 2, HJ, PAD_K - 1:PAD_K + 2].any() and (grid[i:i + 2, HJ + 1:HJ + 3, 1:UP_K] == "").all()]
+for t in np.linspace(lo_i[0], lo_i[-1] - 1, 5):
+    i0 = min(pad_i, key=lambda c: abs(c - t))
+    add("3021", "white", i0, HJ, PAD_K, 2, 3, 1)
+
 # ------------------------------------------------------------------ merge into standard parts
 SIZES1 = {"brick": [1, 2, 3, 4, 6, 8, 10, 12], "plate": [1, 2, 3, 4, 6, 8, 10, 12], "tile": [1, 2, 3, 4, 6, 8]}
 SMALL = {"dkbrown", "nougat", "azure", "blue", "dkgray"}
-TSIZES = {"tbrick": [1, 2, 4], "tplate": [1, 2, 3, 4]}      # 3067 (1x6 trans-black brick) was never released by LEGO
+TSIZES = {"tbrick": [1, 2, 4], "tplate": [1, 2, 3, 4], "ttile": [1, 2]}      # 3067 (1x6 trans-black brick) was never released by LEGO
 PID = {
     "brick": {(1, 1): "3005", (1, 2): "3004", (1, 3): "3622", (1, 4): "3010", (1, 6): "3009", (1, 8): "3008", (1, 10): "6111", (1, 12): "6112",
               (2, 2): "3003", (2, 3): "3002", (2, 4): "3001", (2, 6): "2456", (2, 8): "3007"},
@@ -622,8 +791,9 @@ PID = {
              (2, 2): "3068b", (2, 3): "26603", (2, 4): "87079", (2, 6): "69729"},
     "tbrick": {(1, 1): "3005", (1, 2): "3065", (1, 4): "3066"},
     "tplate": {(1, 1): "3024", (1, 2): "3023", (1, 3): "3623", (1, 4): "3710"},
+    "ttile": {(1, 1): "3070b", (1, 2): "3069b"},
 }
-H = {"brick": 3, "tbrick": 3, "plate": 1, "tplate": 1, "tile": 1}
+H = {"brick": 3, "tbrick": 3, "plate": 1, "tplate": 1, "tile": 1, "ttile": 1}
 def sizes_for(col, kind):
     if kind in TSIZES: return TSIZES[kind]
     s = SIZES1[kind]
@@ -637,7 +807,14 @@ TILE_COLS = {"ltgray", "azure", "black", "dkgray", "dkbrown"}
 def tileable(k):
     """Cells on layer k whose top should be smooth if nothing sits on them: paving, water, black,
     dark trim, and exposed white wall/chimney coping (k >= 4)."""
-    return np.isin(grid[:, :, k], list(TILE_COLS)) | ((grid[:, :, k] == "white") & (k >= 4))
+    return np.isin(grid[:, :, k], list(TILE_COLS)) | ((grid[:, :, k] == "white") & (k >= 4)) | FLOOR[:, :, k]
+
+
+def seam_layer(k):
+    """Cells on layer k with a different section standing right on top: their tops must be smooth (tiles), or the
+    sections would clutch together and couldn't swing apart."""
+    if k + 1 >= NZ: return np.zeros((NX, NY), bool)
+    return (grid[:, :, k] != "") & ~spec[:, :, k] & (grid[:, :, k + 1] != "") & (MOD[:, :, k] != MOD[:, :, k + 1])
 
 
 def segment(L, joints, sizes, sup_flags=None):
@@ -847,46 +1024,65 @@ def build():
             ok = (b0 != "") & (b0 == b1) & (b1 == b2) & ~claimed[:, :, k] & ~claimed[:, :, k + 1] & ~claimed[:, :, k + 2]
             ok &= ~(tileable(k + 2) & top_exposed)
             ok &= ~(roofmask[:, :, k] | roofmask[:, :, k + 1] | roofmask[:, :, k + 2])
+            ok &= (MOD[:, :, k] == MOD[:, :, k + 1]) & (MOD[:, :, k + 1] == MOD[:, :, k + 2]) & ~seam_layer(k + 2)
+            ok &= ~(FORCE_PLATE[:, :, k] | FORCE_PLATE[:, :, k + 1] | FORCE_PLATE[:, :, k + 2])
             mask = np.where(ok, np.char.add(b0.astype(str), np.where(np.isin(b0, list(TRANS)), "|tbrick", "|brick")), "")
             mask = np.where(ok, mask, "").astype(object)
-            for (i, j, w, d, key) in merge(mask, below, ((k - 1) // 3) % 2, 3):
-                col, kind = key.split("|")
-                parts.append(dict(kind=kind, i=i, j=j, k=k, w=w, d=d, col=col))
-                claimed[i:i + w, j:j + d, k:k + 3] = True
-                pid_map[i:i + w, j:j + d, k:k + 3] = len(parts)
+            for m_ in (0, 1, 2):
+                in_m = MOD[:, :, k] == m_
+                if not (in_m & ok).any(): continue
+                below_m = np.where(MOD[:, :, k - 1] == m_, below, 0)
+                for (i, j, w, d, key) in merge(np.where(in_m, mask, "").astype(object), below_m, ((k - 1) // 3) % 2, 3):
+                    col, kind = key.split("|")
+                    parts.append(dict(kind=kind, i=i, j=j, k=k, w=w, d=d, col=col))
+                    claimed[i:i + w, j:j + d, k:k + 3] = True
+                    pid_map[i:i + w, j:j + d, k:k + 3] = len(parts)
         lay = grid[:, :, k]
         free = (lay != "") & ~claimed[:, :, k]
         above = grid[:, :, k + 1] if k + 1 < NZ else np.full((NX, NY), "", object)
-        tile = tileable(k) & (above == "")
-        kinds = np.where(np.isin(lay, list(TRANS)), "|tplate", np.where(tile, "|tile", "|plate"))
+        seam = seam_layer(k)
+        tile = ((tileable(k) & (above == "")) | seam) & ~FORCE_PLATE[:, :, k]
+        trans = np.isin(lay, list(TRANS))
+        kinds = np.where(trans, np.where(seam, "|ttile", "|tplate"), np.where(tile, "|tile", "|plate"))
         mask = np.where(free, np.char.add(lay.astype(str), kinds), "").astype(object)
-        for (i, j, w, d, key) in shingle_tabs(merge(mask, below, k % 2, 1, roofmask[:, :, k] if ROOF_STYLE == "courses" else None), k):
-            col, kind = key.split("|")
-            parts.append(dict(kind=kind, i=i, j=j, k=k, w=w, d=d, col=col))
-            claimed[i:i + w, j:j + d, k] = True
-            pid_map[i:i + w, j:j + d, k] = len(parts)
+        for m_ in (0, 1, 2):
+            in_m = MOD[:, :, k] == m_
+            if not (in_m & free).any(): continue
+            below_m = np.where(MOD[:, :, k - 1] == m_, below, 0) if k > 0 else below
+            mask_m = np.where(in_m, mask, "").astype(object)
+            r2d = (roofmask[:, :, k] & ~FORCE_PLATE[:, :, k]) if ROOF_STYLE == "courses" else None   # the deck is plain plates
+            for (i, j, w, d, key) in shingle_tabs(merge(mask_m, below_m, k % 2, 1, r2d), k):
+                col, kind = key.split("|")
+                parts.append(dict(kind=kind, i=i, j=j, k=k, w=w, d=d, col=col))
+                claimed[i:i + w, j:j + d, k] = True
+                pid_map[i:i + w, j:j + d, k] = len(parts)
 
     # ------------------------------------------------------------------ all parts -> LDraw placements
     placed = []   # (pid, col, X, Y, Z, rot, kbottom, h, i, j, w, d, kind)
+    place_mod = []                # which section each placed part belongs to
     for p in parts:
         a, b = sorted((p["w"], p["d"])); pid = PID[p["kind"]][(a, b)]; h = H[p["kind"]]
         placed.append((pid, p["col"], (p["i"] + p["w"] / 2) * 20, -(p["k"] + h) * 8, (p["j"] + p["d"] / 2) * 20,
-                       0 if p["w"] >= p["d"] else 1, p["k"], h, p["i"], p["j"], p["w"], p["d"], p["kind"]))
+                       0 if p["w"] >= p["d"] else 1, p["k"], h, p["i"], p["j"], p["w"], p["d"],
+                       "tile" if p["kind"] == "ttile" else p["kind"]))
+        place_mod.append(int(MOD[p["i"], p["j"], p["k"]]))
     for s in specials:
         Y = -(s["k"] * 8) if s["origin"] == "bottom" else -(s["k"] + s["h"]) * 8
         if "y" in s: Y = s["y"]           # pin-mounted wheels sit at their pin's height, not on a layer
-        kind = "slope" if s["pid"] in SLOPE_PIDS else ("tile" if s["pid"] in TILE_PIDS else "special")
+        kind = "slope" if s["pid"] in SLOPE_PIDS else ("tile" if s["pid"] in TILE_PIDS else ("hinge" if s["pid"] == "3937" else "special"))
         if s.get("xz") is not None: X_, Z_ = s["xz"]
         elif s["origin"] == "corner": X_, Z_ = (s["i"] + s["w"]) * 20, (s["j"] + s["d"]) * 20
         else: X_, Z_ = (s["i"] + s["w"] / 2) * 20, (s["j"] + s["d"] / 2) * 20
         placed.append((s["pid"], s["col"], X_, Y, Z_, s["rot"], s["k"], s["h"],
                        s["i"], s["j"], s["w"], s["d"], kind))
+        place_mod.append(s.get("mod", int(MOD[min(s["i"], NX - 1), min(s["j"], NY - 1), min(s["k"], NZ - 1)])))
     BASE = [("3811", "ltgray", 16 * 20, 0, 16 * 20, 0, -1, 1, 0, 0, 32, 32, "base"),
             ("3811", "ltgray", 48 * 20, 0, 16 * 20, 0, -1, 1, 32, 0, 32, 32, "base")]
     placed = BASE + placed
+    place_mod = [0, 0] + place_mod
 
     # ------------------------------------------------------------------ checks: floating parts / connectivity
-    def studs_up(kind): return kind not in ("tile", "slope")
+    def studs_up(kind): return kind not in ("tile", "slope", "hinge")
     def part_cells(p):
         pid, _, _, _, _, _, _, _, i, j, w, d, _ = p
         if pid in ("48092", "27507"): return sorted(band)
@@ -899,6 +1095,9 @@ def build():
             occ[(a, b, k)] = n
     parent = list(range(len(placed)))
     adj = defaultdict(list)
+    global seam_contacts, place_mods
+    seam_contacts = []            # stud joints between two sections (there must be none, or they couldn't open)
+    place_mods = place_mod
     def find(x):
         while parent[x] != x: parent[x] = parent[parent[x]]; x = parent[x]
         return x
@@ -907,6 +1106,8 @@ def build():
         if not studs_up(kind): continue
         for a, b in part_cells(p):
             m = occ.get((a, b, k + h))
+            if m is not None and place_mod[m] != place_mod[n]:
+                seam_contacts.append((n, m)); continue
             if m is not None:
                 parent[find(m)] = find(n)
                 adj[n].append(m)          # n (below) -> m (above)
@@ -920,6 +1121,14 @@ def build():
         if "pin_parent" in s_ and id(s_["pin_parent"]) in spec_index:
             a_, b_ = n_spec0 + n_, n_spec0 + spec_index[id(s_["pin_parent"])]
             pin_links.append((a_, b_))
+            parent[find(a_)] = find(b_); adj[a_].append(b_); adj[b_].append(a_)
+    # each hinge top plate turns on its base: the only joints between the sections
+    global hinge_pairs
+    hinge_pairs = []
+    for n_, s_ in enumerate(specials):
+        if "hinge_base" in s_ and id(s_["hinge_base"]) in spec_index:
+            a_, b_ = n_spec0 + n_, n_spec0 + spec_index[id(s_["hinge_base"])]
+            hinge_pairs.append((a_, b_))
             parent[find(a_)] = find(b_); adj[a_].append(b_); adj[b_].append(a_)
     roots = Counter(find(n) for n in range(len(placed)))
     main = roots.most_common(1)[0][0]
@@ -957,6 +1166,7 @@ for it in range(8):
     drop_specs = set()
     for p in sorted(floating, key=lambda p: (p[12] == "tile", p[6])):   # plates (and their eave ties) first
         pid, col, X, Y, Z, rot, k, h, i, j, w, d, kind = p
+        if os.environ.get("LEGO_DEBUG"): print("    floating:", pid, col, i, j, k, w, d, kind, "mod", MOD[i, j, k])
         if kind == "base": continue
         cellsf = [(a_, b_) for a_ in range(i, i + w) for b_ in range(j, j + d)]
         if ROOF_STYLE == "courses" and kind == "plate" and col == "black" and all(roofmask[a_, b_, k] for a_, b_ in cellsf) \
@@ -965,12 +1175,14 @@ for it in range(8):
         if ROOF_STYLE == "courses" and kind == "tile" and col == "black" and k > 0 \
                 and all(roofmask[a_, b_, k] and spec[a_, b_, k - 1] for a_, b_ in cellsf):
             continue                      # course tile on an eave plate that just got its tie: keep it
-        if all(house2d[a_, b_] for a_, b_ in cellsf) and k > 1:
+        in_rooms = all(UPPER2D[a_, b_] for a_, b_ in cellsf) and MOD[i, j, k] == 0
+        if all(house2d[a_, b_] for a_, b_ in cellsf) and k > 1 and not in_rooms:   # no props in the rooms that open
             fillc = "black" if (kind == "slope" or roofmask[i, j, k] or col in TRANS or col == "torange") else col
             for a_, b_ in cellsf:
                 z = k - 1
                 while z > 0 and grid[a_, b_, z] == "" and not spec[a_, b_, z]:
                     grid[a_, b_, z] = fillc; protect[a_, b_, z] = True; z -= 1
+                if os.environ.get("LEGO_DEBUG") and z < k - 1: print("      filled", a_, b_, z + 1, "..", k - 1, fillc, "UPPER2D" if UPPER2D[a_, b_] else "")
         else:
             for n_, sp in enumerate(specials):
                 if sp["i"] == i and sp["j"] == j and sp["k"] == k and sp["pid"] == pid: drop_specs.add(n_)
@@ -986,12 +1198,14 @@ if ROOF_STYLE == "courses":
         top_occ |= {(a_, b_, z) for a_, b_ in cells_ for z in range(p[6], p[6] + p[7])}
     bare = [(a_, b_, p[6] + p[7] - 1) for p in placed if p[1] == "black" and p[12] not in ("tile", "slope", "base")
             for a_ in range(p[8], p[8] + p[10]) for b_ in range(p[9], p[9] + p[11])
-            if roofmask[a_, b_, p[6] + p[7] - 1] and (a_, b_, p[6] + p[7]) not in top_occ]
+            if roofmask[a_, b_, p[6] + p[7] - 1] and (a_, b_, p[6] + p[7]) not in top_occ
+            and not FORCE_PLATE[a_, b_, p[6] + p[7] - 1]]       # the roof deck's studs are inside the attic
     for (a_, b_, z) in bare:
         add("3070b", "black", a_, b_, z + 1, 1, 1, 1)
     if bare:
         parts, placed, floating, adj = build()
         assert not floating
+print("section joints through studs (must be none):", len(seam_contacts))
 print(f"parts: {len(placed)} ({len(parts)} merged + {len(specials)} special + 2 baseplates); not attached to the base: {len(floating)}")
 
 
@@ -1016,9 +1230,64 @@ def compute_steps(placed, adj):
 
 part_steps = compute_steps(placed, adj)
 
+
+# ------------------------------------------------------------------ hinge clearance: open the sections and look for clashes
+def _rot(jj, hh, axis, deg):
+    """Swing points (j in studs, height in LDU) about a hinge axis along i; positive degrees lift the street side."""
+    aj, ah = axis
+    t = math.radians(deg); c, s_ = math.cos(t), math.sin(t)
+    x, y = (jj - aj) * 20.0, hh - ah
+    return aj + (x * c + y * s_) / 20.0, ah + (-x * s_ + y * c)
+
+
+def hinge_clashes(up_deg=0.0, roof_deg=0.0, placed_=None, mods_=None, eps=0.1):
+    """Parts that would run into each other with the upstairs swung open by up_deg and the roof by roof_deg (relative
+    to the upstairs). Each moving part is sampled at 27 points per stud cell, pulled eps studs (and eps plates) in from
+    its faces, so parts that only touch don't count. Returns [(moving part, part it hits or -1 for the table)]."""
+    placed_ = placed if placed_ is None else placed_
+    mods_ = place_mods if mods_ is None else mods_
+    moving = {1, 2} if up_deg else ({2} if roof_deg else set())
+    occ_s = np.full((NX, NY, NZ), -1, np.int32)
+    cells, owner = [], []
+    for n, p in enumerate(placed_):
+        kind, k, h = p[12], p[6], p[7]
+        if kind == "base" or p[10] * p[11] * h == 0: continue
+        cs = [(a, b) for a in range(p[8], p[8] + p[10]) for b in range(p[9], p[9] + p[11])]
+        if mods_[n] in moving:
+            for (a, b) in cs:
+                for z in range(k, k + h): cells.append((a, b, z)); owner.append(n)
+        elif kind != "hinge":           # a hinge base nests round its top plate's knuckle
+            for (a, b) in cs: occ_s[a, b, k:k + h] = n
+    if not cells: return []
+    cells = np.array(cells, float); owner = np.array(owner)
+    off = np.array([eps, 0.5, 1 - eps])
+    oj, oh = np.meshgrid(off, off, indexing="ij")
+    hits = set()
+    for oi in off:
+        ii = np.floor(cells[:, 0] + oi).astype(int)
+        jj = cells[:, 1][:, None] + oj.ravel()[None, :]
+        hh = (cells[:, 2][:, None] + oh.ravel()[None, :]) * 8.0
+        if roof_deg:
+            r = owner[:, None] * 0 + (np.array([mods_[n] for n in owner]) == 2)[:, None]
+            j2, h2 = _rot(jj, hh, HINGE_AXES[2], roof_deg)
+            jj, hh = np.where(r, j2, jj), np.where(r, h2, hh)
+        if up_deg:
+            jj, hh = _rot(jj, hh, HINGE_AXES[1], up_deg)
+        cj_, ck_ = np.floor(jj).astype(int), np.floor(hh / 8.0).astype(int)
+        own = np.broadcast_to(owner[:, None], cj_.shape)
+        ib = np.broadcast_to(ii[:, None], cj_.shape)
+        table = hh < 0
+        inside = (cj_ >= 0) & (cj_ < NY) & (ck_ >= 0) & (ck_ < NZ)
+        hit = np.full(cj_.shape, -2, np.int32)
+        hit[inside] = occ_s[ib[inside], cj_[inside], ck_[inside]]
+        for n, m in zip(own[table].tolist(), [-1] * int(table.sum())): hits.add((n, m))
+        sel = hit >= 0
+        for n, m in zip(own[sel].tolist(), hit[sel].tolist()): hits.add((n, m))
+    return sorted(hits)
+
 # ------------------------------------------------------------------ exports
 R_ = [np.eye(3), np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]]), np.diag([-1, 1, -1]), np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]])]
-NAMES = {"3005": "Brick 1x1", "3004": "Brick 1x2", "3622": "Brick 1x3", "3010": "Brick 1x4", "3009": "Brick 1x6", "3008": "Brick 1x8",
+NAMES = {"3937": "Hinge Brick 1x2 Base", "3938": "Hinge Brick 1x2 Top Plate", "3005": "Brick 1x1", "3004": "Brick 1x2", "3622": "Brick 1x3", "3010": "Brick 1x4", "3009": "Brick 1x6", "3008": "Brick 1x8",
          "6111": "Brick 1x10", "6112": "Brick 1x12", "3003": "Brick 2x2", "3002": "Brick 2x3", "3001": "Brick 2x4", "2456": "Brick 2x6",
          "3007": "Brick 2x8", "3024": "Plate 1x1", "3023": "Plate 1x2", "3623": "Plate 1x3", "3710": "Plate 1x4", "3666": "Plate 1x6",
          "3460": "Plate 1x8", "4477": "Plate 1x10", "60479": "Plate 1x12", "3022": "Plate 2x2", "3021": "Plate 2x3", "3020": "Plate 2x4",
@@ -1037,7 +1306,22 @@ CNAME = {"white": "White", "black": "Black", "dkbrown": "Dark Brown", "nougat": 
          "tclear": "Trans-Clear", "torange": "Trans-Orange", "tred": "Trans-Red"}
 
 
-def ldr_text():
+def pose(n, up_deg=0.0, roof_deg=0.0):
+    """Position and rotation matrix of placed part n with the upstairs and the roof swung open (degrees)."""
+    pid, col, X, Y, Z, rot, *_ = placed[n]
+    P, R = np.array([X, Y, Z], float), R_[rot].astype(float)
+    steps = ([(2, roof_deg)] if place_mods[n] == 2 else []) + ([(1, up_deg)] if place_mods[n] >= 1 else [])
+    for sec, deg in steps:
+        if not deg: continue
+        aj, ah = HINGE_AXES[sec]
+        t = math.radians(deg); c, s_ = math.cos(t), math.sin(t)
+        M = np.array([[1, 0, 0], [0, c, s_], [0, -s_, c]])      # LDraw: Y down; lifts the street side (small Z)
+        A = np.array([0, -ah, aj * 20])
+        P, R = M @ (P - A) + A, M @ R
+    return P, R
+
+
+def ldr_text(up_deg=0.0, roof_deg=0.0):
     lines = ["0 House in bricks (generated by lego/legoize.py from build_house.py)", "0 Name: house.ldr",
              "0 Author: house-model", "0 !LDRAW_ORG Unofficial_Model"]
     order = sorted(range(len(placed)), key=lambda n: (part_steps[n], placed[n][6], placed[n][8], placed[n][9], placed[n][0]))
@@ -1048,6 +1332,10 @@ def ldr_text():
         if last is not None and st != last:
             lines.append("0 STEP")          # one build step per layer; under-hung parts step with their bridge
         last = st
+        if up_deg or roof_deg:
+            (X, Y, Z), M = pose(n, up_deg, roof_deg)
+            lines.append(f"1 {COL[col][0]} {X:.3f} {Y:.3f} {Z:.3f} " + " ".join(f"{v:.5f}" for v in M.flatten()) + f" {pid}.dat")
+            continue
         lines.append(f"1 {COL[col][0]} {X:g} {Y:g} {Z:g} " + " ".join(f"{v:g}" for v in R_[rot].flatten()) + f" {pid}.dat")
     lines.append("0 STEP")
     return "\n".join(lines) + "\n"
