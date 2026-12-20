@@ -16,6 +16,7 @@ with contextlib.redirect_stdout(io.StringIO()):
     import legoize
 
 placed, part_steps, NX, NY = legoize.placed, legoize.part_steps, legoize.NX, legoize.NY
+sections = legoize.place_mods      # 0 ground floor, 1 upstairs, 2 roof: the viewer swings 1 and 2 open on their hinges
 ldraw.fetch(sorted({p[0] + ".dat" for p in placed}))
 
 ldc = ldraw.colours()
@@ -45,19 +46,21 @@ for pid, col, X, Y, Z, rot, k, h, i, j, w, d, kind in placed:
             occ.add((a, b, z))
 inst, studs = {}, {}
 for idx, (pid, col, X, Y, Z, rot, k, h, i, j, w, d, kind) in enumerate(placed):
-    st = part_steps[idx]
+    st, sec = part_steps[idx], sections[idx]
     if pid != "3811":
-        inst.setdefault(pid + "|" + col, []).append([X, Y, Z, rot, st])
+        inst.setdefault(pid + "|" + col, []).append([X, Y, Z, rot, st, sec])
     for s in ldraw.flatten(pid + ".dat")[1]:
         p = R[rot] @ np.array(s) + np.array([X, Y, Z])
         if (int(np.floor(p[0] / 20)), int(np.floor(p[2] / 20)), k + h) in occ:
             continue                   # covered by the part above
-        studs.setdefault(col, []).append([round(float(p[0]), 1), round(float(p[1]), 1), round(float(p[2]), 1), st])
+        studs.setdefault(col, []).append([round(float(p[0]), 1), round(float(p[1]), 1), round(float(p[2]), 1), st, sec])
 for v in list(inst.values()) + list(studs.values()):
-    v.sort(key=lambda r: r[-1])       # by build step, so the viewer's build slider never shows floating parts
+    v.sort(key=lambda r: r[-2])       # by build step, so the viewer's build slider never shows floating parts
 
 data = {"nx": NX, "ny": NY, "total": len(placed), "maxk": max(part_steps) + 1,
-        "colors": colors, "geoms": geoms, "bbox": bbox, "inst": dict(sorted(inst.items())), "studs": dict(sorted(studs.items()))}
+        "colors": colors, "geoms": geoms, "bbox": bbox,
+        # hinge axes (LDraw Y, Z of the pivot line, which runs along X) and how far each section swings open
+        "hinges": {str(sec): [-ah, aj * 20, legoize.OPEN_DEG[sec]] for sec, (aj, ah) in legoize.HINGE_AXES.items()}, "inst": dict(sorted(inst.items())), "studs": dict(sorted(studs.items()))}
 with open(os.path.join(HERE, "model.json"), "w") as f:
     json.dump(data, f, separators=(",", ":"))
 print(f"wrote lego/model.json: {len(placed)} parts, {sum(len(v) for v in studs.values())} visible studs")
