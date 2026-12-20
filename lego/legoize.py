@@ -335,6 +335,38 @@ gi, gj = ci(78.6), cj(10.2)                      # grill in the gap of the BBQ c
 grid[gi:gi + 2, gj, 1:] = ""
 add("3004", "black", gi, gj, 1, 2, 1, 3); add("3023", "black", gi, gj, 4, 2, 1, 1); add("2412b", "dkgray", gi, gj, 5, 2, 1, 1)
 
+# driveway cars, parked nose-in at the garage door (j = 10), 3 studs wide on 1x1 round-plate wheels.
+# 1 stud = 2 ft: Model X ~16.5 x 6.6 x 5.4 ft -> 8 x 3 studs x 7 plates; Cybertruck ~18.6 x 6.6 x 5.8 ft -> 9 x 3 x 7.
+# LEGO makes no matte black, so the Cybertruck is plain Black too; its faceted wedge is what tells them apart.
+def car_chassis(i0, j0, L, wheels):
+    for (a, b) in wheels:
+        add("6141", "black", a, b, 1, 1, 1, 1)
+    # floor plates run lengthwise so each one sits on two wheels (or the next layer ties it in)
+    runs = [(j0, L)] if L == 8 else [(j0, 6), (j0 + 6, L - 6)]
+    for b, n in runs:
+        add({8: "3034", 6: "3795", 3: "3021"}[n], "black", i0, b, 2, 2, n, 1, rot=1)
+        add({8: "3460", 6: "3666", 3: "3623"}[n], "black", i0 + 2, b, 2, 1, n, 1, rot=1)
+    grid[i0:i0 + 3, j0:j0 + L, 3:5] = "black"          # lower body, 2 plates (top of body = k 4)
+# Model X: low hood, glass greenhouse under a raised roof, fastback rear window
+mx_i, mx_j = gi0, 3                                      # i = 47..49, j = 3..10
+car_chassis(mx_i, mx_j, 8, [(mx_i, 4), (mx_i + 2, 4), (mx_i, 9), (mx_i + 2, 9)])
+for a in range(mx_i, mx_i + 3):
+    cheese("tblack", a, mx_j + 6, 5, "-j")              # windshield rising from the hood
+    cheese("tblack", a, mx_j + 1, 5, "+j")              # rear window falling to the tail
+grid[mx_i:mx_i + 3, mx_j + 2:mx_j + 6, 5:7] = "tblack"   # side and roof glass
+grid[mx_i:mx_i + 3, mx_j + 2:mx_j + 6, 7] = "black"      # roof
+# Cybertruck: flat hood, raked windshield, flat cab roof, then the ribbed tonneau sloping down to the tailgate
+ct_i, ct_j = gi1 - 3, 2                                  # i = 52..54, j = 2..10 (2-stud gap between the cars)
+car_chassis(ct_i, ct_j, 9, [(ct_i, 3), (ct_i + 2, 3), (ct_i, 9), (ct_i + 2, 9)])
+CT_TOP = {10: 5, 9: 5, 8: 5, 7: 7, 6: 7, 5: 7, 4: 5, 3: 5, 2: 5}   # top layer per row, nose (j = 10) to tailgate
+for b, top in CT_TOP.items():
+    grid[ct_i:ct_i + 3, b, 5:top + 1] = "black"
+for b in (5, 6, 7):
+    grid[ct_i, b, 6] = grid[ct_i + 2, b, 6] = "tblack"   # side windows under the flat roof
+for a in range(ct_i, ct_i + 3):
+    cheese("tblack", a, 8, 6, "-j")                      # raked windshield from the flat hood up to the roof peak
+    slope18("61409", "black", a, 3, 6, "+j")             # ribbed tonneau cover falling from the cab to the tailgate
+
 # ------------------------------------------------------------------ roofs: 18-degree slopes (61409 + smooth 5404 solar)
 E, H_UP, H_T, E1, FT, BACK, NORTH = bh.EAVE, bh.H_UP, bh.H_TOWER, bh.EAVE1, bh.FIRST_TOP, bh.BACK, bh.NORTH
 ROOFS = [  # kind, x0, x1, y0, y1 (incl. eaves), eave z ; shed: y0 = low (street) edge, y1 = wall
