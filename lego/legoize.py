@@ -37,8 +37,9 @@ COL = {  # key: (LDraw code, hex, opacity)
     "nougat": (84, "#aa7d55", 1), "ltgray": (71, "#a0a5a9", 1), "dkgray": (72, "#6c6e68", 1),
     "green": (2, "#237841", 1), "azure": (322, "#36aebf", 1), "blue": (272, "#0a3463", 1),
     "tblack": (40, "#635f52", 0.72), "tclear": (47, "#fcfcfc", 0.45), "torange": (57, "#f08f1c", 0.8),
+    "tred": (36, "#c91a09", 0.75),
 }
-TRANS = {"tblack", "tclear", "torange"}
+TRANS = {"tblack", "tclear", "torange", "tred"}
 
 # ------------------------------------------------------------------ voxelize (no roofs, no furniture)
 cells = np.array([sbox(X0 + i * STUD, Y0 + j * STUD, X0 + (i + 1) * STUD, Y0 + (j + 1) * STUD)
@@ -335,10 +336,16 @@ gi, gj = ci(78.6), cj(10.2)                      # grill in the gap of the BBQ c
 grid[gi:gi + 2, gj, 1:] = ""
 add("3004", "black", gi, gj, 1, 2, 1, 3); add("3023", "black", gi, gj, 4, 2, 1, 1); add("2412b", "dkgray", gi, gj, 5, 2, 1, 1)
 
-# driveway cars, parked nose-in at the garage door (j = 10), 3 studs wide on 1x1 round-plate wheels.
+# driveway cars, parked side by side facing the street (nose at low j), 3 studs wide on 1x1 round-plate wheels.
 # 1 stud = 2 ft: Model X ~16.5 x 6.6 x 5.4 ft -> 8 x 3 studs x 7 plates; Cybertruck ~18.6 x 6.6 x 5.8 ft -> 9 x 3 x 7.
-# LEGO makes no matte black, so the Cybertruck is plain Black too; its faceted wedge is what tells them apart.
-def car_chassis(i0, j0, L, wheels):
+# LEGO makes no matte black, so the Cybertruck is plain Black too; its triangle wedge is what tells them apart.
+def part_at(pid, col, i, j, k, w, d, h, rise, lcz, origin="top"):
+    """Place a part whose footprint isn't centred on its LDraw origin: lcz is the footprint centre's offset along
+    the part's own Z axis (the axis it rises along), e.g. -30 for the 18-degree 4x1 / 4x2 slopes (60477, 30363)."""
+    rot = SLOPE_ROT[rise]
+    dx, dz = {0: (0, lcz), 1: (lcz, 0), 2: (0, -lcz), 3: (-lcz, 0)}[rot]
+    add(pid, col, i, j, k, w, d, h, rot, origin, xz=((i + w / 2) * 20 - dx, (j + d / 2) * 20 - dz))
+def car_chassis(i0, j0, L, wheels, body_top):
     for (a, b) in wheels:
         add("6141", "black", a, b, 1, 1, 1, 1)
     # floor plates run lengthwise so each one sits on two wheels (or the next layer ties it in)
@@ -346,26 +353,28 @@ def car_chassis(i0, j0, L, wheels):
     for b, n in runs:
         add({8: "3034", 6: "3795", 3: "3021"}[n], "black", i0, b, 2, 2, n, 1, rot=1)
         add({8: "3460", 6: "3666", 3: "3623"}[n], "black", i0 + 2, b, 2, 1, n, 1, rot=1)
-    grid[i0:i0 + 3, j0:j0 + L, 3:5] = "black"          # lower body, 2 plates (top of body = k 4)
-# Model X: low hood, glass greenhouse under a raised roof, fastback rear window
-mx_i, mx_j = gi0, 3                                      # i = 47..49, j = 3..10
-car_chassis(mx_i, mx_j, 8, [(mx_i, 4), (mx_i + 2, 4), (mx_i, 9), (mx_i + 2, 9)])
+    grid[i0:i0 + 3, j0:j0 + L, 3:body_top + 1] = "black"      # body above the floor plate
+def lights(col, i0, j, k, pid="3070b"):
+    """A pair of 1x1 lamp tiles at the outer corners of a row with a black tile between them."""
+    add(pid, col, i0, j, k, 1, 1, 1); add("3070b", "black", i0 + 1, j, k, 1, 1, 1); add(pid, col, i0 + 2, j, k, 1, 1, 1)
+# Model X (i = 47..49, j = 3..10): headlights at the nose corners, short hood, one sweeping curve from the windshield
+# over the roof (curved 4x1 slopes), dark glass rear window and red tail lights on the deck
+mx_i, mx_j = gi0, 3
+car_chassis(mx_i, mx_j, 8, [(mx_i, 4), (mx_i + 2, 4), (mx_i, 9), (mx_i + 2, 9)], 4)
+lights("tclear", mx_i, mx_j, 5, pid="3070b")
+add("3069b", "black", mx_i, mx_j + 1, 5, 2, 1, 1, rot=0); add("3070b", "black", mx_i + 2, mx_j + 1, 5, 1, 1, 1)   # hood
 for a in range(mx_i, mx_i + 3):
-    cheese("tblack", a, mx_j + 6, 5, "-j")              # windshield rising from the hood
-    cheese("tblack", a, mx_j + 1, 5, "+j")              # rear window falling to the tail
-grid[mx_i:mx_i + 3, mx_j + 2:mx_j + 6, 5:7] = "tblack"   # side and roof glass
-grid[mx_i:mx_i + 3, mx_j + 2:mx_j + 6, 7] = "black"      # roof
-# Cybertruck: flat hood, raked windshield, flat cab roof, then the ribbed tonneau sloping down to the tailgate
-ct_i, ct_j = gi1 - 3, 2                                  # i = 52..54, j = 2..10 (2-stud gap between the cars)
-car_chassis(ct_i, ct_j, 9, [(ct_i, 3), (ct_i + 2, 3), (ct_i, 9), (ct_i + 2, 9)])
-CT_TOP = {10: 5, 9: 5, 8: 5, 7: 7, 6: 7, 5: 7, 4: 5, 3: 5, 2: 5}   # top layer per row, nose (j = 10) to tailgate
-for b, top in CT_TOP.items():
-    grid[ct_i:ct_i + 3, b, 5:top + 1] = "black"
-for b in (5, 6, 7):
-    grid[ct_i, b, 6] = grid[ct_i + 2, b, 6] = "tblack"   # side windows under the flat roof
-for a in range(ct_i, ct_i + 3):
-    cheese("tblack", a, 8, 6, "-j")                      # raked windshield from the flat hood up to the roof peak
-    slope18("61409", "black", a, 3, 6, "+j")             # ribbed tonneau cover falling from the cab to the tailgate
+    add("61678", "black", a, mx_j + 2, 5, 1, 4, 3, SLOPE_ROT["+j"])     # windshield + roof: low at the hood, high at the back
+    cheese("tblack", a, mx_j + 6, 5, "-j")                                 # rear window falling to the tail
+lights("tred", mx_i, mx_j + 7, 5, pid="3070b")
+# Cybertruck (i = 52..54, j = 2..10): white light bar across the nose, then the single triangle - an 18-degree wedge
+# up to the peak over the cab and an 18-degree tonneau down to the tailgate - with a flat cap on the peak
+ct_i, ct_j = gi1 - 3, 2
+car_chassis(ct_i, ct_j, 9, [(ct_i, 3), (ct_i + 2, 3), (ct_i, 9), (ct_i + 2, 9)], 3)
+add("3069b", "tclear", ct_i, ct_j, 4, 2, 1, 1, rot=0); add("3070b", "tclear", ct_i + 2, ct_j, 4, 1, 1, 1)          # light bar
+part_at("30363", "black", ct_i, ct_j + 1, 4, 2, 4, 3, "+j", -30); part_at("60477", "black", ct_i + 2, ct_j + 1, 4, 1, 4, 3, "+j", -30)
+part_at("30363", "black", ct_i, ct_j + 5, 4, 2, 4, 3, "-j", -30); part_at("60477", "black", ct_i + 2, ct_j + 5, 4, 1, 4, 3, "-j", -30)
+add("3068b", "black", ct_i, ct_j + 4, 7, 2, 2, 1, rot=0); add("3069b", "black", ct_i + 2, ct_j + 4, 7, 1, 2, 1, rot=1)  # peak cap
 
 # ------------------------------------------------------------------ roofs: 18-degree slopes (61409 + smooth 5404 solar)
 E, H_UP, H_T, E1, FT, BACK, NORTH = bh.EAVE, bh.H_UP, bh.H_TOWER, bh.EAVE1, bh.FIRST_TOP, bh.BACK, bh.NORTH
@@ -992,10 +1001,11 @@ NAMES = {"3005": "Brick 1x1", "3004": "Brick 1x2", "3622": "Brick 1x3", "3010": 
          "6141": "Plate 1x1 round", "4032a": "Plate 2x2 round", "18674": "Tile 2x2 round with open stud",
          "15573": "Plate 1x2 with 1 center stud (jumper)", "3062b": "Brick 1x1 round", "4589": "Cone 1x1",
          "2412b": "Tile 1x2 grille", "3811": "Baseplate 32x32", "48092": "Brick round corner 4x4 macaroni wide",
-         "27507": "Tile round corner 4x4 macaroni wide"}
+         "27507": "Tile round corner 4x4 macaroni wide",
+         "60477": "Slope 18 4x1", "30363": "Slope 18 4x2", "61678": "Slope curved 4x1"}
 CNAME = {"white": "White", "black": "Black", "dkbrown": "Dark Brown", "nougat": "Medium Nougat", "ltgray": "Light Bluish Gray",
          "dkgray": "Dark Bluish Gray", "green": "Green", "azure": "Medium Azure", "blue": "Dark Blue", "tblack": "Trans-Black",
-         "tclear": "Trans-Clear", "torange": "Trans-Orange"}
+         "tclear": "Trans-Clear", "torange": "Trans-Orange", "tred": "Trans-Red"}
 
 
 def ldr_text():
@@ -1017,7 +1027,7 @@ def ldr_text():
 BRICKLINK_ID = {"4032a": "4032", "3062b": "3062", "4589": "4589b",
                 "3068b": "3068", "3069b": "3069", "3070b": "3070", "6141": "4073"}
 BL_COLOR = {"white": 1, "black": 11, "dkbrown": 120, "nougat": 150, "ltgray": 86, "dkgray": 85,
-            "green": 6, "azure": 156, "blue": 63, "tblack": 251, "tclear": 12, "torange": 98}
+            "green": 6, "azure": 156, "blue": 63, "tblack": 251, "tclear": 12, "torange": 98, "tred": 17}
 cnt = Counter((p[0], p[1]) for p in placed)
 
 

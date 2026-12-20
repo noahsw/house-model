@@ -17,11 +17,11 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 ## LEGO version
 
-The same house as a buildable LEGO model: **2,263 real parts** on two 32 x 32 baseplates, framed across the full 64 x 32 studs (about 51 x 26 cm). Scale is 1 stud = 2 ft and 1 plate = 0.8 ft.
+The same house as a buildable LEGO model: **2,245 real parts** on two 32 x 32 baseplates, framed across the full 64 x 32 studs (about 51 x 26 cm). Scale is 1 stud = 2 ft and 1 plate = 0.8 ft.
 
 - **Viewer:** [`lego/index.html`](lego/index.html) has camera presets and a *Build it* slider that adds one build step at a time. It draws the real LDraw part geometry, so it shows exactly what's in the Studio file.
 - **Studio file:** [`lego/house.ldr`](lego/house.ldr) is an LDraw model that opens in BrickLink Studio. Under-hung soffit plates step together with the bridging layer above so nothing floats mid-build.
-- **Parts list:** [`lego/partslist.csv`](lego/partslist.csv) lists BrickLink item numbers, colour names and quantities (145 lots).
+- **Parts list:** [`lego/partslist.csv`](lego/partslist.csv) lists BrickLink item numbers, colour names and quantities (150 lots).
 
 ```bash
 .venv/bin/python lego/legoize.py        # -> lego/house.ldr, lego/partslist.csv (~3 s)
@@ -40,7 +40,7 @@ The same house as a buildable LEGO model: **2,263 real parts** on two 32 x 32 ba
   - spa rim, pergola header/rafters, outdoor TV, and outdoor kitchen / BBQ appliance fronts
   - chimney
   - the furniture, jumper-centred dining chairs and closed white umbrella, and both fire pits (round open-stud rims with centred trans-orange burners)
-  - a black Model X and a black Cybertruck parked nose-in on the driveway (3 studs wide on 1x1 round-plate wheels; LEGO has no matte black, so the truck is plain Black and is told apart by its wedge: raked windshield, flat cab roof, ribbed grille-slope tonneau)
+  - a black Model X and a black Cybertruck parked on the driveway facing the street, 3 studs wide on 1x1 round-plate wheels: the Model X has trans-clear headlights, a short hood, curved 4x1 slopes sweeping from windshield to roof, a dark glass rear window and trans-red tail lights; the Cybertruck has a trans-clear light bar and an 18° wedge (4x2 + 4x1 slopes) up to a flat-capped peak and back down to the tailgate. LEGO has no matte black, so the truck is plain Black.
 - Parts are merged in running bond, with joints staggered against the layer below, overhang strips paired onto adjacent walls, and lone 1x1s turned to join neighbouring runs.
 - Every part connects to the baseplates stud by stud at the build step it is placed. Unsupported parts inside the house get hidden supports, and stray bits outside are dropped.
 

@@ -19,7 +19,7 @@ placed, part_steps, NX, NY = legoize.placed, legoize.part_steps, legoize.NX, leg
 ldraw.fetch(sorted({p[0] + ".dat" for p in placed}))
 
 ldc = ldraw.colours()
-CODE = {"white": 15, "black": 0, "dkbrown": 308, "ltgray": 71, "dkgray": 72, "green": 2, "azure": 322,
+CODE = {"white": 15, "black": 0, "dkbrown": 308, "ltgray": 71, "dkgray": 72, "green": 2, "azure": 322, "tred": 36,
         "blue": 272, "nougat": 84, "tblack": 40, "tclear": 47, "torange": 57}
 colors = {k: [ldc[c][0], round(max(ldc[c][1], 0.55), 2) if ldc[c][1] < 1 else 1] for k, c in CODE.items()}
 colors["black"][0] = "#1e1f22"        # LDConfig black (#1B2A34) renders blue-ish; use a neutral black
