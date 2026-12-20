@@ -25,7 +25,7 @@ CODE = {"white": 15, "black": 0, "dkbrown": 308, "ltgray": 71, "dkgray": 72, "gr
 colors = {k: [ldc[c][0], round(max(ldc[c][1], 0.55), 2) if ldc[c][1] < 1 else 1] for k, c in CODE.items()}
 colors["black"][0] = "#1e1f22"        # LDConfig black (#1B2A34) renders blue-ish; use a neutral black
 colors["green"][0] = "#2e7d3b"        # realistic LEGO Green plastic (closer to Mistletoe Green than neon #00852B)
-colors["tblack"] = ["#2b2d30", 0.86]  # smoked glass over a dark interior reads like the real windows
+colors["tblack"] = ["#2b2d30", 0.5]   # smoked glass you can see the rooms through, like real Trans-Black
 colors["tclear"] = ["#e8eef2", 0.7]   # frosted garage door
 
 R = [np.eye(3), np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]]), np.diag([-1, 1, -1]), np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]])]

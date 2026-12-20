@@ -6,7 +6,7 @@ two 32 x 32 baseplates (64 x 32 studs, with tiled sidewalk/apron borders).
   - walls, paving, turf and water: build_house.py's colour layers, voxelized per plate
   - roofs: rebuilt from the same hip/shed parameters as stepped black tile courses with staggered seams (the
     house's black laminated architectural shingles), smooth 18-degree slopes (5404) for the solar arrays
-  - windows: trans-black (with a dark shadowbox backing outside the rooms that open); garage door: 4-column trans-clear grid
+  - windows: see-through trans-black (no backing, so they show the rooms); garage door: 4-column trans-clear grid
   - the roof and the upstairs swing open on hinges along the back wall (three sections joined only by hinges)
   - hand-placed: curved corner wall (macaroni bricks), spa, chimney, balcony columns, gates & caps,
     pergola beams, outdoor TV, kitchen/BBQ appliance fronts, furniture, closed umbrella, fire pits
@@ -558,7 +558,7 @@ for (i, j, zb), (top, d, dirs, rid) in sorted(slope_cells.items(), key=lambda kv
 print("roof slopes:", sum(1 for s in specials if s["pid"] == "61409"), "grille,",
       sum(1 for s in specials if s["pid"] == "5404"), "smooth solar")
 
-# ------------------------------------------------------------------ hollow out & window shadowbox backing
+# ------------------------------------------------------------------ hollow out
 HOUSE2D = np.isin(grid[:, :, 2], ["white", "dkbrown", "nougat", "tblack", "tclear"]) & \
           np.isin(grid[:, :, 6], ["white", "dkbrown", "nougat", "tblack", "tclear"])
 # only house mass + roofs count as enclosure (so exterior counters/furniture never undermine adjacent house walls)
@@ -598,7 +598,7 @@ for (i, j) in pierce:
 # ------------------------------------------------------------------ the part of the house that opens
 # Upstairs footprint: every column with upstairs wall in it (walls, balcony parapet, chimney, stair tower; low roofs
 # don't count), plus everything those walls enclose. The roof hinges open over it and the upstairs hinges open
-# over the rooms below it, so its rooms get floors and no shadowbox.
+# over the rooms below it, so its rooms get floors.
 upw = np.zeros((NX, NY), bool)
 for k in range(14, 25):
     upw |= (grid[:, :, k] != "") & ~roofmask[:, :, k]
@@ -617,25 +617,7 @@ def fill_holes(m):
     return ~out
 UP_FULL = fill_holes(upw)
 
-# uniform dark shadowbox backing 1 stud behind exterior glass panes (only inside hollowed house interior, and not
-# under or inside the upstairs: those rooms are seen from above when the roof or the upstairs swings open)
-win_cells = list(zip(*np.where(np.isin(grid, ["tblack", "tclear"]))))
-for (i, j, k) in win_cells:
-    if k < 1: continue
-    for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        ni_, nj_ = i + di, j + dj
-        if 0 <= ni_ < NX and 0 <= nj_ < NY and was_interior[ni_, nj_, k] and not spec[ni_, nj_, k] and not UP_FULL[ni_, nj_]:
-            z = k
-            while z >= 1 and grid[ni_, nj_, z] == "" and not spec[ni_, nj_, z]:
-                grid[ni_, nj_, z] = "black"; z -= 1
-            break
-# stair-tower window: the whole two-story pane gets the same dark backing (its lowest 2 plates sat in front of
-# white wall where the entry roof meets the tower, which read as a pale patch in the glass)
-tw = [i for i in range(NX) if (grid[i, TOWER_J0, 10:28] == "tblack").all() and not UP_FULL[i, TOWER_J0 + 1]]
-for i in tw:
-    for k in range(10, 28):
-        if grid[i, TOWER_J0 + 1, k] == "white" and not spec[i, TOWER_J0 + 1, k]:
-            grid[i, TOWER_J0 + 1, k] = "black"
+# no shadowbox backing behind the glass: the windows are see-through trans-black, so they show the rooms inside
 
 # ------------------------------------------------------------------ hinged sections: the roof and the upstairs open
 # The model is three sections that never stud-connect to each other:

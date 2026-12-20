@@ -17,11 +17,11 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 ## LEGO version
 
-The same house as a buildable LEGO model: **2,348 real parts** on two 32 x 32 baseplates, framed across the full 64 x 32 studs (about 51 x 26 cm). Scale is 1 stud = 2 ft and 1 plate = 0.8 ft.
+The same house as a buildable LEGO model: **2,322 real parts** on two 32 x 32 baseplates, framed across the full 64 x 32 studs (about 51 x 26 cm). Scale is 1 stud = 2 ft and 1 plate = 0.8 ft.
 
 - **Viewer:** [`lego/index.html`](lego/index.html) has camera presets, a *Build it* slider that adds one build step at a time, and *Lift the roof* / *Lift upstairs* buttons that swing those sections open on their hinges. It draws the real LDraw part geometry, so it shows exactly what's in the Studio file.
 - **Studio file:** [`lego/house.ldr`](lego/house.ldr) is an LDraw model that opens in BrickLink Studio. Under-hung soffit plates step together with the bridging layer above so nothing floats mid-build.
-- **Parts list:** [`lego/partslist.csv`](lego/partslist.csv) lists BrickLink item numbers, colour names and quantities (160 lots).
+- **Parts list:** [`lego/partslist.csv`](lego/partslist.csv) lists BrickLink item numbers, colour names and quantities (157 lots).
 
 ```bash
 .venv/bin/python lego/legoize.py        # -> lego/house.ldr, lego/partslist.csv (~3 s)
@@ -40,7 +40,7 @@ The same house as a buildable LEGO model: **2,348 real parts** on two 32 x 32 ba
   - The upstairs opens to about 74°, where a ledge behind its back wall lands on five 2x3 pads sticking out of the ground-floor back wall. That's past its balance point (about 60° with the roof closed on it), so it stays open, and short of the point where a closed roof would tip open by itself (about 77°). Both balance points are estimates from part volumes, not weighed.
   - The 2-storey stair-tower window splits at both seams, and the second-floor slab shows as a white band across it. The header over the big front glass and the balcony's slab hang from the upstairs, so they lift with it. The chimney stands against the upstairs' west wall (a short chase fills the old gap) and lifts with it.
   - `hinge_clashes()` in `legoize.py` swings the sections and reports any part that runs into another.
-- Windows are trans-black; outside the upstairs footprint they keep a dark interior shadowbox backing, with a dark sill under each west window; the 5 in frames themselves are too thin for 2 ft studs. The garage door is a 4-column grid of 1x2 trans-clear plates between dark brown rails and stacked-stone piers.
+- Windows are see-through trans-black with nothing behind them, so you can see into the rooms, with a dark sill under each west window; the 5 in frames themselves are too thin for 2 ft studs. The garage door is a 4-column grid of 1x2 trans-clear plates between dark brown rails and stacked-stone piers.
 - Stacked stone is Medium Nougat, which matches the caramel filament. Trim bands snap onto the wall face so they run unbroken.
 - Paving, water, dark trim, perimeter wall coping and wall tops among the roofs are smooth tiles. Turf keeps its studs.
 - Some features are placed by hand:
