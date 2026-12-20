@@ -68,7 +68,8 @@ def test_viewer_data_matches_the_model(L):
 
 
 def test_every_build_step_is_connected(L):
-    """At every STEP in house.ldr (and position of the viewer slider), no placed part floats in mid-air."""
+    """At every STEP in house.ldr (and position of the viewer slider), no placed part floats in mid-air.
+    Parts connect stud to stud, except wheels and tyres, which hang on a plate's wheel pins (L.pin_links)."""
     def cells_of(p):
         if p[0] in ("48092", "27507"):
             return sorted(L.band)
@@ -90,6 +91,11 @@ def test_every_build_step_is_connected(L):
                 m = occ.get((a, b, p[6] + p[7]))
                 if m is not None:
                     par[find(m)] = find(pos)
+        where = {n: pos for pos, n in enumerate(idx)}
+        for a, b in L.pin_links:           # wheels and tyres hang on wheel pins, placed with their holder
+            assert L.part_steps[a] == L.part_steps[b], "a wheel is placed at another step than its wheel-pin plate"
+            if a in where and b in where:
+                par[find(where[a])] = find(where[b])
         roots = {find(pos) for pos, n in enumerate(idx) if L.placed[n][12] == "base"}
         floating = [L.placed[idx[pos]][0] for pos in range(len(idx)) if find(pos) not in roots]
         assert not floating, f"step {s} places {len(floating)} mid-air parts: {floating[:5]}"

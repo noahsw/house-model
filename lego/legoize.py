@@ -336,45 +336,62 @@ gi, gj = ci(78.6), cj(10.2)                      # grill in the gap of the BBQ c
 grid[gi:gi + 2, gj, 1:] = ""
 add("3004", "black", gi, gj, 1, 2, 1, 3); add("3023", "black", gi, gj, 4, 2, 1, 1); add("2412b", "dkgray", gi, gj, 5, 2, 1, 1)
 
-# driveway cars, parked side by side facing the street (nose at low j), 3 studs wide on 1x1 round-plate wheels.
-# 1 stud = 2 ft: Model X ~16.5 x 6.6 x 5.4 ft -> 8 x 3 studs x 7 plates; Cybertruck ~18.6 x 6.6 x 5.8 ft -> 9 x 3 x 7.
+# driveway cars, parked side by side facing the street (nose at low j), built like LEGO's own micro Cybertruck: a black
+# body 4 studs wide on two 2x2 wheel-pin plates (4600) with real rims and tyres (4624 + 3641) in open wheel wells.
+# 1 stud = 2 ft, 1 plate = 0.8 ft. The 3641 tyres are 3.6 ft across against ~2.9 ft real, so like any micro car the
+# wheels and ride height run big: the bodies stand about 6.4 (Model X) and 7.2 ft (Cybertruck) tall against 5.4 / 5.8.
 # LEGO makes no matte black, so the Cybertruck is plain Black too; its triangle wedge is what tells them apart.
+pin_links = []
 def part_at(pid, col, i, j, k, w, d, h, rise, lcz, origin="top"):
     """Place a part whose footprint isn't centred on its LDraw origin: lcz is the footprint centre's offset along
-    the part's own Z axis (the axis it rises along), e.g. -30 for the 18-degree 4x1 / 4x2 slopes (60477, 30363)."""
+    the part's own Z axis (the axis it rises along), e.g. -30 for the 18-degree 4x2 slope (30363)."""
     rot = SLOPE_ROT[rise]
     dx, dz = {0: (0, lcz), 1: (lcz, 0), 2: (0, -lcz), 3: (-lcz, 0)}[rot]
     add(pid, col, i, j, k, w, d, h, rot, origin, xz=((i + w / 2) * 20 - dx, (j + d / 2) * 20 - dz))
-def car_chassis(i0, j0, L, wheels, body_top):
-    for (a, b) in wheels:
-        add("6141", "black", a, b, 1, 1, 1, 1)
-    # floor plates run lengthwise so each one sits on two wheels (or the next layer ties it in)
-    runs = [(j0, L)] if L == 8 else [(j0, 6), (j0 + 6, L - 6)]
-    for b, n in runs:
-        add({8: "3034", 6: "3795", 3: "3021"}[n], "black", i0, b, 2, 2, n, 1, rot=1)
-        add({8: "3460", 6: "3666", 3: "3623"}[n], "black", i0 + 2, b, 2, 1, n, 1, rot=1)
-    grid[i0:i0 + 3, j0:j0 + L, 3:body_top + 1] = "black"      # body above the floor plate
-def lights(col, i0, j, k, pid="3070b"):
-    """A pair of 1x1 lamp tiles at the outer corners of a row with a black tile between them."""
-    add(pid, col, i0, j, k, 1, 1, 1); add("3070b", "black", i0 + 1, j, k, 1, 1, 1); add(pid, col, i0 + 2, j, k, 1, 1, 1)
-# Model X (i = 47..49, j = 3..10): headlights at the nose corners, short hood, one sweeping curve from the windshield
-# over the roof (curved 4x1 slopes), dark glass rear window and red tail lights on the deck
-mx_i, mx_j = gi0, 3
-car_chassis(mx_i, mx_j, 8, [(mx_i, 4), (mx_i + 2, 4), (mx_i, 9), (mx_i + 2, 9)], 4)
-lights("tclear", mx_i, mx_j, 5, pid="3070b")
-add("3069b", "black", mx_i, mx_j + 1, 5, 2, 1, 1, rot=0); add("3070b", "black", mx_i + 2, mx_j + 1, 5, 1, 1, 1)   # hood
-for a in range(mx_i, mx_i + 3):
-    add("61678", "black", a, mx_j + 2, 5, 1, 4, 3, SLOPE_ROT["+j"])     # windshield + roof: low at the hood, high at the back
-    cheese("tblack", a, mx_j + 6, 5, "-j")                                 # rear window falling to the tail
-lights("tred", mx_i, mx_j + 7, 5, pid="3070b")
-# Cybertruck (i = 52..54, j = 2..10): white light bar across the nose, then the single triangle - an 18-degree wedge
-# up to the peak over the cab and an 18-degree tonneau down to the tailgate - with a flat cap on the peak
+def axle(c, j):
+    """4600 at layer 3 over (c..c+1, j..j+1) with a rim + tyre on each pin. The pin is 5 LDU below the plate top
+    (Y = -27), so the 18-LDU tyre clears the driveway (top at Y = -8) by 1 LDU; rims and tyres fill no cells."""
+    add("4600", "black", c, j, 3, 2, 2, 1, rot=0)
+    holder = specials[-1]                                # kept by reference: the repair pass can drop and re-index specials
+    X0_, Z0_ = (c + 1) * 20, (j + 1) * 20
+    for side, rot in ((-1, 3), (1, 1)):
+        for pid, col in (("4624", "ltgray"), ("3641", "black")):
+            specials.append(dict(pid=pid, col=col, i=c, j=j, k=3, w=0, d=0, h=0, rot=rot, origin="top",
+                                 xz=(X0_ + side * 28, Z0_), y=-27, pin_parent=holder))
+def micro_car(i0, j0, L, axles):
+    """Chassis + lower body: wheel-pin plates at the axle rows, a 2-wide spine between them standing on two round
+    plates (so the car keys onto the driveway), then 2 plates of body, 4 wide, open over the wheels."""
+    c = i0 + 1
+    for ja in axles: axle(c, ja)
+    mid = [jj for jj in range(axles[0] + 2, axles[1])]
+    add({2: "3022", 3: "3021"}[len(mid)], "black", c, mid[0], 3, 2, len(mid), 1, rot=1)
+    add("4032a", "black", c, mid[0], 1, 2, 2, 1); add("4032a", "black", c, mid[0], 2, 2, 2, 1)
+    grid[i0:i0 + 4, j0:j0 + L, 4:6] = "black"
+    for ja in axles:                                     # wheel wells: the tyres turn through the outer columns
+        grid[i0, ja:ja + 2, 1:6] = ""; grid[i0 + 3, ja:ja + 2, 1:6] = ""
+def lamp_row(col, i0, j, k):
+    """Lamps at the two outer corners of a 4-wide row, black tile between."""
+    add("3070b", col, i0, j, k, 1, 1, 1); add("3069b", "black", i0 + 1, j, k, 2, 1, 1, rot=0); add("3070b", col, i0 + 3, j, k, 1, 1, 1)
+# Model X (i = 46..49, j = 2..9): headlights at the nose corners, short hood, curved 4x1 slopes sweeping from the
+# windshield over the roof, dark glass rear window, red tail lights
+mx_i, mx_j = gi0 - 1, 2
+micro_car(mx_i, mx_j, 8, (3, 7))
+lamp_row("tclear", mx_i, mx_j, 6)
+add("2431", "black", mx_i, mx_j + 1, 6, 4, 1, 1, rot=0)                                    # hood
+for a in range(mx_i, mx_i + 4):
+    add("61678", "black", a, mx_j + 2, 6, 1, 4, 3, SLOPE_ROT["+j"])     # windshield + roof: low at the hood, high at the back
+    cheese("tblack", a, mx_j + 6, 7, "-j")                                 # rear window falling to the tail
+add("3710", "black", mx_i, mx_j + 6, 6, 4, 1, 1, rot=0)    # the rear window sits on a plate that bridges the rear wheel wells
+lamp_row("tred", mx_i, mx_j + 7, 6)
+# Cybertruck (i = 52..55, j = 2..10): white light bar across the nose, then the single triangle - 18-degree 4x2 slopes
+# up to a flat-capped peak over the cab and back down to the tailgate
 ct_i, ct_j = gi1 - 3, 2
-car_chassis(ct_i, ct_j, 9, [(ct_i, 3), (ct_i + 2, 3), (ct_i, 9), (ct_i + 2, 9)], 3)
-add("3069b", "tclear", ct_i, ct_j, 4, 2, 1, 1, rot=0); add("3070b", "tclear", ct_i + 2, ct_j, 4, 1, 1, 1)          # light bar
-part_at("30363", "black", ct_i, ct_j + 1, 4, 2, 4, 3, "+j", -30); part_at("60477", "black", ct_i + 2, ct_j + 1, 4, 1, 4, 3, "+j", -30)
-part_at("30363", "black", ct_i, ct_j + 5, 4, 2, 4, 3, "-j", -30); part_at("60477", "black", ct_i + 2, ct_j + 5, 4, 1, 4, 3, "-j", -30)
-add("3068b", "black", ct_i, ct_j + 4, 7, 2, 2, 1, rot=0); add("3069b", "black", ct_i + 2, ct_j + 4, 7, 1, 2, 1, rot=1)  # peak cap
+micro_car(ct_i, ct_j, 9, (3, 8))
+add("2431", "tclear", ct_i, ct_j, 6, 4, 1, 1, rot=0)                                       # light bar
+for a in (ct_i, ct_i + 2):
+    part_at("30363", "black", a, ct_j + 1, 6, 2, 4, 3, "+j", -30)
+    part_at("30363", "black", a, ct_j + 5, 6, 2, 4, 3, "-j", -30)
+add("87079", "black", ct_i, ct_j + 4, 9, 4, 2, 1, rot=0)                                   # peak cap
 
 # ------------------------------------------------------------------ roofs: 18-degree slopes (61409 + smooth 5404 solar)
 E, H_UP, H_T, E1, FT, BACK, NORTH = bh.EAVE, bh.H_UP, bh.H_TOWER, bh.EAVE1, bh.FIRST_TOP, bh.BACK, bh.NORTH
@@ -857,6 +874,7 @@ def build():
                        0 if p["w"] >= p["d"] else 1, p["k"], h, p["i"], p["j"], p["w"], p["d"], p["kind"]))
     for s in specials:
         Y = -(s["k"] * 8) if s["origin"] == "bottom" else -(s["k"] + s["h"]) * 8
+        if "y" in s: Y = s["y"]           # pin-mounted wheels sit at their pin's height, not on a layer
         kind = "slope" if s["pid"] in SLOPE_PIDS else ("tile" if s["pid"] in TILE_PIDS else "special")
         if s.get("xz") is not None: X_, Z_ = s["xz"]
         elif s["origin"] == "corner": X_, Z_ = (s["i"] + s["w"]) * 20, (s["j"] + s["d"]) * 20
@@ -893,6 +911,16 @@ def build():
                 parent[find(m)] = find(n)
                 adj[n].append(m)          # n (below) -> m (above)
                 adj[m].append(n)          # m (above) -> n (under-hung below)
+    # wheels and tyres hang on wheel pins, not studs: tie each to the part whose pin it is on
+    n_spec0 = len(placed) - len(specials)
+    global pin_links
+    pin_links = []
+    spec_index = {id(s_): n_ for n_, s_ in enumerate(specials)}
+    for n_, s_ in enumerate(specials):
+        if "pin_parent" in s_ and id(s_["pin_parent"]) in spec_index:
+            a_, b_ = n_spec0 + n_, n_spec0 + spec_index[id(s_["pin_parent"])]
+            pin_links.append((a_, b_))
+            parent[find(a_)] = find(b_); adj[a_].append(b_); adj[b_].append(a_)
     roots = Counter(find(n) for n in range(len(placed)))
     main = roots.most_common(1)[0][0]
     floating = [placed[n] for n in range(len(placed)) if find(n) != main]
@@ -1002,7 +1030,8 @@ NAMES = {"3005": "Brick 1x1", "3004": "Brick 1x2", "3622": "Brick 1x3", "3010": 
          "15573": "Plate 1x2 with 1 center stud (jumper)", "3062b": "Brick 1x1 round", "4589": "Cone 1x1",
          "2412b": "Tile 1x2 grille", "3811": "Baseplate 32x32", "48092": "Brick round corner 4x4 macaroni wide",
          "27507": "Tile round corner 4x4 macaroni wide",
-         "60477": "Slope 18 4x1", "30363": "Slope 18 4x2", "61678": "Slope curved 4x1"}
+         "30363": "Slope 18 4x2", "61678": "Slope curved 4x1",
+         "4600": "Plate 2x2 with 2 wheel pins", "4624": "Wheel rim 6.4x8", "3641": "Tyre 6/50x8 offset tread"}
 CNAME = {"white": "White", "black": "Black", "dkbrown": "Dark Brown", "nougat": "Medium Nougat", "ltgray": "Light Bluish Gray",
          "dkgray": "Dark Bluish Gray", "green": "Green", "azure": "Medium Azure", "blue": "Dark Blue", "tblack": "Trans-Black",
          "tclear": "Trans-Clear", "torange": "Trans-Orange", "tred": "Trans-Red"}
