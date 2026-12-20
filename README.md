@@ -17,11 +17,11 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 ## LEGO version
 
-The same house as a buildable LEGO model: **2,238 real parts** on two 32 x 32 baseplates, framed across the full 64 x 32 studs (about 51 x 26 cm). Scale is 1 stud = 2 ft and 1 plate = 0.8 ft.
+The same house as a buildable LEGO model: **2,182 real parts** on two 32 x 32 baseplates, framed across the full 64 x 32 studs (about 51 x 26 cm). Scale is 1 stud = 2 ft and 1 plate = 0.8 ft.
 
 - **Viewer:** [`lego/index.html`](lego/index.html) has camera presets and a *Build it* slider that adds one build step at a time. It draws the real LDraw part geometry, so it shows exactly what's in the Studio file.
 - **Studio file:** [`lego/house.ldr`](lego/house.ldr) is an LDraw model that opens in BrickLink Studio. Under-hung soffit plates step together with the bridging layer above so nothing floats mid-build.
-- **Parts list:** [`lego/partslist.csv`](lego/partslist.csv) lists BrickLink item numbers, colour names and quantities (146 lots).
+- **Parts list:** [`lego/partslist.csv`](lego/partslist.csv) lists BrickLink item numbers, colour names and quantities (143 lots).
 
 ```bash
 .venv/bin/python lego/legoize.py        # -> lego/house.ldr, lego/partslist.csv (~3 s)
@@ -31,7 +31,7 @@ The same house as a buildable LEGO model: **2,238 real parts** on two 32 x 32 ba
 `legoize.py` reads `build_house.py`, so geometry changes carry over to the LEGO version:
 
 - Walls, paving, turf and water come from the colour layers, voxelized per plate, with a tiled sidewalk/apron border framing all 64 x 32 studs.
-- Roofs are rebuilt from the same hip/shed parameters out of 18° grille slopes (Slope 18 2x1x2/3 with grille, 61409). That's about 4.8:12 against the real 4:12, and the ribs read as shingle courses. The solar arrays use smooth dark blue 18° slopes (5404) with the gap preserved between the two west arrays. Ridges get flush or single-plate symmetric caps, and hip corners and valleys get a single tile at mid-slope height.
+- Roofs are rebuilt from the same hip/shed parameters as stepped courses of black tiles, read as the house's black Presidential TL (laminated architectural) shingles: each course steps up one plate per stud of run (about 4.8:12 against the real 4:12, the same pitch the old 18° slopes had), so every course leaves a dark shadow line, and the course tiles are cut into uneven 1x2 / 1x3 / 1x4 "tabs" whose seams never line up with the course above or below. Peak heights are unchanged. The solar arrays keep smooth dark blue 18° slopes (5404), with the gap preserved between the two west arrays. Eave courses that overhang open air (the outdoor-kitchen alcove, hip corners) are tied in with a 1x2 or 2x2 plate that reaches under the next course. `ROOF_STYLE = "grille"` in `legoize.py` brings back the old 18° grille slopes (61409).
 - Windows are trans-black over a dark interior shadowbox backing, with a dark sill under each west window; the 5 in frames themselves are too thin for 2 ft studs. The garage door is a 4-column grid of 1x2 trans-clear plates between dark brown rails and stacked-stone piers.
 - Stacked stone is Medium Nougat, which matches the caramel filament. Trim bands snap onto the wall face so they run unbroken.
 - Paving, water, dark trim, perimeter wall coping and wall tops among the roofs are smooth tiles. Turf keeps its studs.
@@ -46,7 +46,7 @@ The same house as a buildable LEGO model: **2,238 real parts** on two 32 x 32 ba
 Known gaps:
 - The street strip in front of the sidewalk is left off.
 - The curved wall's radius is 4 studs, which is the largest macaroni brick; the real wall is about 5 studs.
-- Hip lines and valleys step in flat seams, because LEGO makes no 18° hip or valley corner pieces.
+- Hips and valleys are stepped (each course turns the corner one plate higher), not true diagonal lines.
 - The connection check is about topology (stud to stud), not strength.
 
 ## Tests
