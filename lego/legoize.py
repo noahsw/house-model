@@ -211,6 +211,10 @@ grid[lg_i, 7:11, 0] = "ltgray"
 grid[lg_i, 7, 1:8] = "white"; grid[lg_i, 7, 8] = "black"; protect[lg_i, 7, 1:9] = True
 grid[lg_i, 8:10, 1:3] = "ltgray"; grid[lg_i, 8:10, 3:8] = "black"; protect[lg_i, 8:10, 1:8] = True
 grid[lg_i, 10, 1:8] = "white"; grid[lg_i, 10, 8] = "black"; protect[lg_i, 10, 1:9] = True
+# the street-side pillar is a single 1x1 post: the 1.45 ft pillar voxelizes into a 2-stud block, so clear the extra stud
+grid[lg_i + 1, 7, 1:] = ""; grid[lg_i + 1, 7, 0] = grid[lg_i + 1, 6, 0]
+# stucco divider wall (front yard | lounge) from that pillar straight to the street wall; the 0.7 ft wall is too thin to voxelize
+grid[lg_i, 3:7, 1:8] = "white"; protect[lg_i, 3:7, 1:8] = True
 # 4) north side-yard gate & wall by the garage (j = 11, closing the gap to the north fence)
 sy_i0, sy_i1 = ci(92.0) + 1, ci(99.0)
 grid[sy_i0:sy_i0 + 2, 11, 0] = "ltgray"
