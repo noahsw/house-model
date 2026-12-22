@@ -326,7 +326,13 @@ for t_j in range(pg_j0, pg_j1 + 1, 2):
     add("3068b", "black", pg_i0 + 4, t_j, 13, 2, 2, 1, rot=0)
     add("87079", "black", pg_i0 + 6, t_j, 13, 4, 2, 1, rot=0)
 
-DECK = 3            # lounge deck top (layer index of the first part above it)
+# the raised lounge sits one plate above the pool yard, not two: drop its turf (and the step border along its edge)
+# one layer, so the deck is a single step up from the pool
+for i in range(2, lg_i):
+    for j in range(3, 11):
+        if grid[i, j, 1] == "ltgray" and grid[i, j, 3] == "" and not spec[i, j, 1:3].any():
+            grid[i, j, 1], grid[i, j, 2] = grid[i, j, 2], ""
+DECK = 2            # lounge deck top (layer index of the first part above it)
 # pool loungers (head toward the street) + round side table between them, set one stud in from the divider wall
 # and one stud back from the street wall so turf runs all the way round them
 for x in (-7.0, -3.6):
@@ -349,9 +355,9 @@ couch_arc = arc_cells(COUCH_I, COUCH_J, 4, 4)
 specials.append(dict(pid="48092", col="black", i=COUCH_I, j=COUCH_J, k=DECK, w=4, d=4, h=3, rot=1, origin="corner",
                      xz=None, cells=couch_arc))
 for (i, j) in couch_arc:
-    grid[i, j, 2] = "green"; grid[i, j, DECK:] = ""; grid[i, j, DECK:DECK + 3] = "black"; spec[i, j, DECK:DECK + 3] = True
+    grid[i, j, DECK - 1] = "green"; grid[i, j, DECK:] = ""; grid[i, j, DECK:DECK + 3] = "black"; spec[i, j, DECK:DECK + 3] = True
 for (i, j) in [(COUCH_I, CJ + 1), (CI + 1, COUCH_J)]:
-    grid[i, j, 2] = "green"; grid[i, j, DECK:] = ""; grid[i, j, DECK:DECK + 3] = "black"; protect[i, j, DECK:DECK + 3] = True
+    grid[i, j, DECK - 1] = "green"; grid[i, j, DECK:] = ""; grid[i, j, DECK:DECK + 3] = "black"; protect[i, j, DECK:DECK + 3] = True
 # pergola lounge: sofa against the wall, matte-black coffee table, two armchairs angled in
 add("3623", "black", ci(50.0), cj(-15.0), 1, 3, 1, 1); add("3623", "black", ci(50.0), cj(-15.0), 2, 3, 1, 1)
 add("3622", "black", ci(50.0), cj(-13.0), 1, 3, 1, 3)
