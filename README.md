@@ -17,7 +17,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 ## LEGO version
 
-The same house as a buildable LEGO model: **2,333 real parts** on two 32 x 32 baseplates, framed across the full 64 x 32 studs (about 51 x 26 cm). Scale is 1 stud = 2 ft and 1 plate = 0.8 ft.
+The same house as a buildable LEGO model: **2,329 real parts** on two 32 x 32 baseplates, framed across the full 64 x 32 studs (about 51 x 26 cm). Scale is 1 stud = 2 ft and 1 plate = 0.8 ft.
 
 - **Viewer:** [`lego/index.html`](lego/index.html) has camera presets, a *Build it* slider that adds one build step at a time, and *Lift the roof* / *Lift upstairs* buttons that swing those sections open on their hinges. It draws the real LDraw part geometry, so it shows exactly what's in the Studio file.
 - **Studio file:** [`lego/house.ldr`](lego/house.ldr) is an LDraw model that opens in BrickLink Studio. Under-hung soffit plates step together with the bridging layer above so nothing floats mid-build.
@@ -45,7 +45,7 @@ The same house as a buildable LEGO model: **2,333 real parts** on two 32 x 32 ba
 - Stacked stone is Medium Nougat, which matches the caramel filament. Trim bands snap onto the wall face so they run unbroken.
 - Paving, water, dark trim, perimeter wall coping and wall tops among the roofs are smooth tiles. Turf keeps its studs.
 - Some features are placed by hand:
-  - curved corner wall (4x4 macaroni bricks), all 4 gates with symmetric pillar caps, the stucco divider wall from the lounge gate to the street, and all 7 SW balcony columns
+  - curved corner wall (4x4 macaroni bricks) with a black curved couch of the same piece just inside it, all 4 gates with symmetric pillar caps, the stucco divider wall from the lounge gate to the street, and all 7 SW balcony columns
   - spa rim, pergola header/rafters, outdoor TV, and outdoor kitchen / BBQ appliance fronts
   - chimney
   - the furniture, jumper-centred dining chairs and closed white umbrella, and both fire pits (round open-stud rims with centred trans-orange burners)

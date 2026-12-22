@@ -119,8 +119,14 @@ for i in range(1, CI):
         grid[i, j, 1:] = ""; grid[i, j, 0] = "ltgray"
         if r < 2.95:
             grid[i, j, 1] = "ltgray"
-            grid[i, j, 2] = "ltgray" if r >= 1.5 else "green"   # concrete pad under curved couch, turf inside
+            grid[i, j, 2] = "green"                            # lounge turf (the curved couch stands on it)
         elif r < 4.2: band.add((i, j))
+def arc_cells(i, j, w, d):
+    """Studs under a 4x4 curved "macaroni" piece whose footprint starts at (i, j): the 1-stud ring around the
+    footprint's far corner (where the curve is centred), the same band the corner wall uses."""
+    ci_, cj_ = i + w, j + d
+    return sorted((a, b) for a in range(i, i + w) for b in range(j, j + d)
+                  if 2.95 <= math.hypot(a + .5 - ci_, b + .5 - cj_) < 4.2)
 for i in range(0, CI + 3):
     if i < CI: grid[i, CJ - 5, 1:] = ""                         # nothing outside the curve on the sidewalk
 grid[1, CJ:CJ + 2, 1:8] = "white"; grid[CI:CI + 2, CJ - 4, 1:8] = "white"
@@ -321,12 +327,16 @@ for k_, pid_ in ((1, "48092"), (4, "48092"), (7, "27507")):
     specials.append(dict(pid=pid_, col="white", i=CI - 4, j=CJ - 4, k=k_, w=4, d=4, h=h_, rot=1, origin="corner",
                          xz=None, cells=sorted(band)))
     for (i, j) in band: grid[i, j, k_:k_ + h_] = "white"; spec[i, j, k_:k_ + h_] = True
-# curved sectional hugging the wall: seat ring + straight ends along both walls (standing on concrete coping)
-couch = [(i, j) for i in range(1, CI) for j in range(CJ - 4, CJ) if 1.5 <= math.hypot(i + .5 - CI, j + .5 - CJ) < 2.95]
-couch += [(2, CJ), (2, CJ + 1), (CI, CJ - 3), (CI + 1, CJ - 3)]
-for (i, j) in couch:
-    if spec[i, j, DECK]: continue
-    grid[i, j, 2] = "ltgray"; grid[i, j, DECK:] = ""; grid[i, j, DECK:DECK + 2] = "black"; protect[i, j, DECK:DECK + 2] = True
+# curved sectional hugging the wall: a black curved macaroni brick (the same 4x4 piece as the wall, centred one stud
+# in from the wall's centre so it sits just inside it) + a straight 1x1 end along each wall, standing on the turf
+COUCH_I, COUCH_J = CI - 3, CJ - 3
+couch_arc = arc_cells(COUCH_I, COUCH_J, 4, 4)
+specials.append(dict(pid="48092", col="black", i=COUCH_I, j=COUCH_J, k=DECK, w=4, d=4, h=3, rot=1, origin="corner",
+                     xz=None, cells=couch_arc))
+for (i, j) in couch_arc:
+    grid[i, j, 2] = "green"; grid[i, j, DECK:] = ""; grid[i, j, DECK:DECK + 3] = "black"; spec[i, j, DECK:DECK + 3] = True
+for (i, j) in [(COUCH_I, CJ + 1), (CI + 1, COUCH_J)]:
+    grid[i, j, 2] = "green"; grid[i, j, DECK:] = ""; grid[i, j, DECK:DECK + 3] = "black"; protect[i, j, DECK:DECK + 3] = True
 # pergola lounge: sofa against the wall, matte-black coffee table, two armchairs angled in
 add("3623", "black", ci(50.0), cj(-15.0), 1, 3, 1, 1); add("3623", "black", ci(50.0), cj(-15.0), 2, 3, 1, 1)
 add("3622", "black", ci(50.0), cj(-13.0), 1, 3, 1, 3)
@@ -1094,7 +1104,7 @@ def build():
     def studs_up(kind): return kind not in ("tile", "slope", "hinge")
     def part_cells(p):
         pid, _, _, _, _, _, _, _, i, j, w, d, _ = p
-        if pid in ("48092", "27507"): return sorted(band)
+        if pid in ("48092", "27507"): return arc_cells(i, j, w, d)
         return [(a, b) for a in range(i, i + w) for b in range(j, j + d)]
 
     occ = {}
@@ -1203,7 +1213,7 @@ if ROOF_STYLE == "courses":
     top_occ = set()
     for p in placed:
         if p[12] == "base": continue
-        cells_ = sorted(band) if p[0] in ("48092", "27507") else [(a_, b_) for a_ in range(p[8], p[8] + p[10]) for b_ in range(p[9], p[9] + p[11])]
+        cells_ = arc_cells(p[8], p[9], p[10], p[11]) if p[0] in ("48092", "27507") else [(a_, b_) for a_ in range(p[8], p[8] + p[10]) for b_ in range(p[9], p[9] + p[11])]
         top_occ |= {(a_, b_, z) for a_, b_ in cells_ for z in range(p[6], p[6] + p[7])}
     bare = [(a_, b_, p[6] + p[7] - 1) for p in placed if p[1] == "black" and p[12] not in ("tile", "slope", "base")
             for a_ in range(p[8], p[8] + p[10]) for b_ in range(p[9], p[9] + p[11])

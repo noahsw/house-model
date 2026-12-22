@@ -40,7 +40,7 @@ for pid in sorted({p[0] for p in placed}):
 
 occ = set()
 for pid, col, X, Y, Z, rot, k, h, i, j, w, d, kind in placed:
-    cells = legoize.band if pid in ("48092", "27507") else [(a, b) for a in range(i, i + w) for b in range(j, j + d)]
+    cells = legoize.arc_cells(i, j, w, d) if pid in ("48092", "27507") else [(a, b) for a in range(i, i + w) for b in range(j, j + d)]
     for a, b in cells:
         for z in range(k, k + h):
             occ.add((a, b, z))
