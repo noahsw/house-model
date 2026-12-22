@@ -222,6 +222,11 @@ grid[sy_i0:sy_i0 + 2, 11, 1:8] = "black"; protect[sy_i0:sy_i0 + 2, 11, 1:8] = Tr
 grid[sy_i0 + 2:sy_i1, 11, 0] = "ltgray"
 grid[sy_i0 + 2:sy_i1, 11, 1:8] = "white"; protect[sy_i0 + 2:sy_i1, 11, 1:8] = True
 
+# pool coping: a 1-stud ring all the way round the water. Three of its corners voxelized as turf; make them coping.
+for i in range(ci(bh.POOL[0] - 1.2), ci(bh.POOL[2] + 1.2 - 0.01) + 1):
+    for j in range(cj(bh.POOL[1] - 1.2), cj(bh.POOL[3] + 1.2 - 0.01) + 1):
+        if grid[i, j, 0] == "green": grid[i, j, 0] = "ltgray"
+
 # the house's street corner by the outdoor kitchen: the 3.5 ft solid strip between the kitchen alcove and the
 # street hollowed out into a 1-stud corridor, and the alcove's back wall stopped short of the front wall.
 # Fill the strip and run the back wall (the living room's side wall) straight to the front, up to the low roof.
