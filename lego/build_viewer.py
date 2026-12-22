@@ -28,7 +28,7 @@ colors["green"][0] = "#2e7d3b"        # realistic LEGO Green plastic (closer to 
 colors["tblack"] = ["#2b2d30", 0.5]   # smoked glass you can see the rooms through, like real Trans-Black
 colors["tclear"] = ["#e8eef2", 0.7]   # frosted garage door
 
-R = [np.eye(3), np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]]), np.diag([-1, 1, -1]), np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]])]
+R = legoize.R_
 geoms, bbox = {}, {}
 for pid in sorted({p[0] for p in placed}):
     if pid == "3811":
@@ -40,7 +40,7 @@ for pid in sorted({p[0] for p in placed}):
 
 occ = set()
 for pid, col, X, Y, Z, rot, k, h, i, j, w, d, kind in placed:
-    cells = legoize.arc_cells(i, j, w, d) if pid in ("48092", "27507") else [(a, b) for a in range(i, i + w) for b in range(j, j + d)]
+    cells = legoize.arc_cells(i, j, w, d, rot) if pid in ("48092", "27507") else [(a, b) for a in range(i, i + w) for b in range(j, j + d)]
     for a, b in cells:
         for z in range(k, k + h):
             occ.add((a, b, z))
