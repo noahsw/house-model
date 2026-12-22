@@ -28,7 +28,7 @@ colors["green"][0] = "#2e7d3b"        # realistic LEGO Green plastic (closer to 
 colors["tblack"] = ["#2b2d30", 0.5]   # smoked glass you can see the rooms through, like real Trans-Black
 colors["tclear"] = ["#e8eef2", 0.7]   # frosted garage door
 
-R = legoize.R_
+R = [np.eye(3), np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]]), np.diag([-1, 1, -1]), np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]])]
 geoms, bbox = {}, {}
 for pid in sorted({p[0] for p in placed}):
     if pid == "3811":

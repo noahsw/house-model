@@ -95,7 +95,6 @@ function start(D) {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals(); geo[pid] = g;
   }
   const ROT = [[1,0,0,0,1,0,0,0,1],[0,0,1,0,1,0,-1,0,0],[-1,0,0,0,1,0,0,0,-1],[0,0,-1,0,1,0,1,0,0]];
-  for (const a of [45, 135, 225, 315]) { const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180); ROT.push([c,0,s,0,1,0,-s,0,c]); }   // palm fronds
   const meshes = [];
   // sections: 0 ground floor, 1 upstairs, 2 roof. Each swings on its hinge line (along X) at the back wall;
   // the roof rides on the upstairs.

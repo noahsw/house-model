@@ -227,10 +227,9 @@ def test_round_plate_keeps_lower_cylinder():
 
 
 def test_front_pillar_caps_do_not_overhang(L):
-    """All 3 front pillar caps (front gate + the driveway's far side; the lawn's driveway corner is a curved wall,
-    not a pillar) must be 1x1 black tiles directly on white pillars."""
+    """All 4 front pillar caps (front gate + driveway entrance) must be 1x1 black tiles directly on white pillars."""
     caps = [p for p in L.placed if p[1] == "black" and p[6] == 7 and p[9] == 2]
-    assert len(caps) == 3, f"expected 3 front pillar caps at j=2, k=7; found {caps}"
+    assert len(caps) == 4, f"expected 4 front pillar caps at j=2, k=7; found {caps}"
     for pid, col, X, Y, Z, rot, k, h, i, j, w, d, kind in caps:
         assert (pid, w, d) == ("3070b", 1, 1), f"front pillar cap at ({i}, {j}, {k}) is {pid} ({w}x{d}), not 1x1 3070b"
         assert L.grid[i, 2, 6] == "white", f"front pillar cap at ({i}, {j}, {k}) is not above a white pillar cell"
