@@ -211,11 +211,18 @@ grid[ds_i, 3:7, 1:6] = "white"; grid[ds_i, 3:7, 6:10] = ""
 grid[ds_i, 7, 1:7] = "white"; grid[ds_i, 7, 7] = "black"
 grid[ds_i, 8, 1:7] = "black"; grid[ds_i, 8, 7:10] = ""           # gate 1 plate below pillar caps
 grid[ds_i, 9, 1:7] = "white"; grid[ds_i, 9, 7] = "black"
-# 3) lounge gate, in line with the house's pool-side face (j = 7..10): its pillars voxelize across two studs, and on
-#    the outer one the house-side pillar stuck out a stud past the house corner, so the gate line takes the inner one
-lg_i = ci(-1.0) + 1
-for j in range(3, 11):                          # the old gate line becomes the edge of the lounge deck
-    grid[lg_i - 1, j, :] = grid[lg_i - 2, j, :]; protect[lg_i - 1, j, :] = False
+# 3) lounge gate (j = 7..10), in line with the outdoor kitchen's counter, so its house-side pillar is
+#    offset from the kitchen roof post instead of standing beside it. Between the old gate line and the new one the
+#    pool yard opens up: the kitchen walk-through leads out past the roof post onto turf.
+old_i = ci(-1.0)                                # where build_house.py has the gate; voxelizes across old_i and old_i + 1
+lg_i = ci(bh.KX - bh.OUT_D)                     # the counter's pool-side face
+for j in range(3, 11):                          # the old gate line's outer stud becomes the edge of the lounge deck
+    grid[old_i, j, :] = grid[old_i - 1, j, :]; protect[old_i, j, :] = False
+for i in range(old_i + 1, lg_i):
+    for j in range(3, 10):                      # pool-yard turf where the gate and the front yard were
+        grid[i, j, 0] = "green"; grid[i, j, 1:] = ""; protect[i, j, :] = False
+    grid[i, 10, 0:2] = "ltgray"; grid[i, 10, 2:10] = ""; protect[i, 10, :10] = False   # walk-through under the eave
+    grid[i, 2, 1:8] = "white"                   # the taller lounge wall along the street runs on to the divider
 grid[lg_i, 7:11, 0] = "ltgray"
 grid[lg_i, 7, 1:8] = "white"; grid[lg_i, 7, 8] = "black"; protect[lg_i, 7, 1:9] = True
 grid[lg_i, 8:10, 1:3] = "ltgray"; grid[lg_i, 8:10, 3:8] = "black"; protect[lg_i, 8:10, 1:8] = True
