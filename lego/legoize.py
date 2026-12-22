@@ -246,9 +246,13 @@ grid[:, :, 0][gw] = "ltgray"
 # chimney: a clean 2x2 stack sitting on the kitchen roof, rising through the upper roof
 CHIM = {(ci(4.6), cj(0.6)), (ci(4.6) + 1, cj(0.6)), (ci(4.6), cj(0.6) + 1), (ci(4.6) + 1, cj(0.6) + 1)}
 CH_TOP = int(round((bh.H_UP + 8) / PLATE))
+UP_WALL_K = range(int(math.ceil(bh.FLOOR2 / PLATE)), int(bh.H_UP / PLATE))   # upstairs wall layers
 for i in range(ci(4.6) - 1, ci(4.6) + 3):
     for j in range(cj(0.6) - 1, cj(0.6) + 3):
         for k in range(10, NZ):
+            # clear voxel bleed around the chimney, but never the upstairs wall itself (x >= 6 ft): clearing it
+            # used to leave a 1-stud slot down the upstairs wall beside the chimney
+            if k in UP_WALL_K and X0 + STUD * (i + 0.5) > 6.0: continue
             if grid[i, j, k] == "white": grid[i, j, k] = ""
 
 # ------------------------------------------------------------------ specials (explicit parts)
@@ -658,6 +662,10 @@ for j_ in chim_j:
     i_ = chim_i[-1] + 1
     for k in range(UP_K, ROOF_K):
         if grid[i_, j_, k] == "" and not spec[i_, j_, k]: grid[i_, j_, k] = "white"
+# below the second floor, fill the same stud from the kitchen roof up, so no closed-in slot is left behind the chimney
+for j_ in range(chim_j[0], chim_j[-1] + 2):
+    for k in range(10, UP_K):
+        if grid[chim_i[-1] + 1, j_, k] == "" and not spec[chim_i[-1] + 1, j_, k]: grid[chim_i[-1] + 1, j_, k] = "white"
 UPPER2D = UP_FULL.copy()
 for (i_, j_) in CHIM: UPPER2D[i_, j_] = True
 for j_ in chim_j: UPPER2D[chim_i[-1] + 1, j_] = True

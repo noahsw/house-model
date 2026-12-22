@@ -114,6 +114,67 @@ def test_sections_lift_apart(L):
         assert L.place_mods[top] == L.place_mods[base] + 1, "a hinge must join a section to the one under it"
 
 
+WALLISH = ["white", "nougat", "dkbrown", "tblack", "tclear"]   # house walls and glass
+
+
+def test_no_hidden_slots_in_the_house(L):
+    """Hollowing the house must not leave a 1-stud-wide corridor: an empty run of 3 or more studs, under a roof or
+    floor, with wall on both sides. Real rooms are wider than a stud, so a slot like that is always a leftover of
+    the conversion (like the strip by the outdoor kitchen, or the notch beside the chimney)."""
+    import numpy as np
+    g = L.grid
+    house = L.HOUSE2D | L.UPPER2D
+    solid, empty = np.isin(g, WALLISH), g == ""
+    covered = np.zeros(g.shape, bool)              # something above in the same column
+    for k in range(g.shape[2] - 2, -1, -1):
+        covered[:, :, k] = covered[:, :, k + 1] | (g[:, :, k + 1] != "")
+    found = []
+    for k in range(2, L.ROOF_K):
+        for i in range(1, L.NX - 1):
+            for j in range(1, L.NY - 1):
+                if not (empty[i, j, k] and covered[i, j, k] and house[i, j]):
+                    continue
+                for di, dj in ((0, 1), (1, 0)):     # a run along j has walls at i - 1 and i + 1, and vice versa
+                    walled = lambda p, q: (solid[p - dj, q - di, k] and solid[p + dj, q + di, k])
+                    if not walled(i, j):
+                        continue
+                    if empty[i - di, j - dj, k] and walled(i - di, j - dj):
+                        continue                        # count each run once, from its first stud
+                    n = 0
+                    while empty[i + n * di, j + n * dj, k] and walled(i + n * di, j + n * dj):
+                        n += 1
+                    if n >= 3:
+                        found.append((i, j, k, n, "along j" if dj else "along i"))
+    assert not found, f"{len(found)} hidden 1-stud slots (i, j, layer, length): {found[:8]}"
+
+
+def test_no_holes_through_walls(L):
+    """No small hole punched through a 1-stud wall: up to 4 empty layers in a wall column, with wall below, above
+    and on both sides along the wall, and open air on both faces. Windows are glass and doors reach the floor."""
+    import numpy as np
+    g = L.grid
+    solid, empty = np.isin(g, WALLISH), g == ""
+    found = []
+    for i in range(1, L.NX - 1):
+        for j in range(1, L.NY - 1):
+            k = 2
+            while k < L.ROOF_K:
+                if not (empty[i, j, k] and solid[i, j, k - 1]):
+                    k += 1
+                    continue
+                top = k
+                while top < g.shape[2] - 1 and empty[i, j, top]:
+                    top += 1
+                if solid[i, j, top] and top - k <= 4:
+                    for along, across in ((((i - 1, j), (i + 1, j)), ((i, j - 1), (i, j + 1))),
+                                          (((i, j - 1), (i, j + 1)), ((i - 1, j), (i + 1, j)))):
+                        if all(solid[p[0], p[1], q] for p in along for q in range(k, top)) and \
+                           all(empty[p[0], p[1], q] for p in across for q in range(k, top)):
+                            found.append((i, j, k, top - k))
+                k = top
+    assert not found, f"{len(found)} holes through walls (i, j, layer, height): {found[:8]}"
+
+
 def test_hinged_sections_swing_clear(L):
     """The roof swings 90 degrees and the upstairs (with the roof closed or open) swings to its stop without running
     into anything, and each stops there: a couple of degrees further, its stop lands on the wall or pads below."""
