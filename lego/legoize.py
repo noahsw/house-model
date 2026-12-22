@@ -222,6 +222,15 @@ grid[sy_i0:sy_i0 + 2, 11, 1:8] = "black"; protect[sy_i0:sy_i0 + 2, 11, 1:8] = Tr
 grid[sy_i0 + 2:sy_i1, 11, 0] = "ltgray"
 grid[sy_i0 + 2:sy_i1, 11, 1:8] = "white"; protect[sy_i0 + 2:sy_i1, 11, 1:8] = True
 
+# the house's street corner by the outdoor kitchen: the 3.5 ft solid strip between the kitchen alcove and the
+# street hollowed out into a 1-stud corridor, and the alcove's back wall stopped short of the front wall.
+# Fill the strip and run the back wall (the living room's side wall) straight to the front, up to the low roof.
+grid[ci(1.0):ci(9.0) + 2, cj(-12.0), 1:10] = "white"; protect[ci(1.0):ci(9.0) + 2, cj(-12.0), 1:10] = True
+grid[ci(9.0) + 1, cj(-12.0) + 1, 1:10] = "white"; protect[ci(9.0) + 1, cj(-12.0) + 1, 1:10] = True
+# the dark-brown hood on the alcove side makes the wall cell beside it look enclosed, so hollowing used to punch
+# a 3-plate hole through the living room wall at j = 16: keep that wall solid
+protect[ci(9.0) + 1, cj(-1.0), 7:10] = True
+
 # outdoor kitchen appliance fronts & NW patio BBQ cabinet doors (black fronts under smooth ltgray countertops)
 kx_i = ci(bh.KX - bh.MID_D + 0.5)
 for j_app in (13, 15, 16):
@@ -237,9 +246,13 @@ grid[:, :, 0][gw] = "ltgray"
 # chimney: a clean 2x2 stack sitting on the kitchen roof, rising through the upper roof
 CHIM = {(ci(4.6), cj(0.6)), (ci(4.6) + 1, cj(0.6)), (ci(4.6), cj(0.6) + 1), (ci(4.6) + 1, cj(0.6) + 1)}
 CH_TOP = int(round((bh.H_UP + 8) / PLATE))
+UP_WALL_K = range(int(math.ceil(bh.FLOOR2 / PLATE)), int(bh.H_UP / PLATE))   # upstairs wall layers
 for i in range(ci(4.6) - 1, ci(4.6) + 3):
     for j in range(cj(0.6) - 1, cj(0.6) + 3):
         for k in range(10, NZ):
+            # clear voxel bleed around the chimney, but never the upstairs wall itself (x >= 6 ft): clearing it
+            # used to leave a 1-stud slot down the upstairs wall beside the chimney
+            if k in UP_WALL_K and X0 + STUD * (i + 0.5) > 6.0: continue
             if grid[i, j, k] == "white": grid[i, j, k] = ""
 
 # ------------------------------------------------------------------ specials (explicit parts)
@@ -649,6 +662,10 @@ for j_ in chim_j:
     i_ = chim_i[-1] + 1
     for k in range(UP_K, ROOF_K):
         if grid[i_, j_, k] == "" and not spec[i_, j_, k]: grid[i_, j_, k] = "white"
+# below the second floor, fill the same stud from the kitchen roof up, so no closed-in slot is left behind the chimney
+for j_ in range(chim_j[0], chim_j[-1] + 2):
+    for k in range(10, UP_K):
+        if grid[chim_i[-1] + 1, j_, k] == "" and not spec[chim_i[-1] + 1, j_, k]: grid[chim_i[-1] + 1, j_, k] = "white"
 UPPER2D = UP_FULL.copy()
 for (i_, j_) in CHIM: UPPER2D[i_, j_] = True
 for j_ in chim_j: UPPER2D[chim_i[-1] + 1, j_] = True
