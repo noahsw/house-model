@@ -119,7 +119,7 @@ for i in range(1, CI):
         grid[i, j, 1:] = ""; grid[i, j, 0] = "ltgray"
         if r < 2.95:
             grid[i, j, 1] = "ltgray"
-            grid[i, j, 2] = "ltgray" if r >= 1.5 else "green"   # concrete pad under curved couch, turf inside
+            grid[i, j, 2] = "green"                            # lounge turf (the curved couch stands on it)
         elif r < 4.2: band.add((i, j))
 def arc_cells(i, j, w, d):
     """Studs under a 4x4 curved "macaroni" piece whose footprint starts at (i, j): the 1-stud ring around the
@@ -328,15 +328,15 @@ for k_, pid_ in ((1, "48092"), (4, "48092"), (7, "27507")):
                          xz=None, cells=sorted(band)))
     for (i, j) in band: grid[i, j, k_:k_ + h_] = "white"; spec[i, j, k_:k_ + h_] = True
 # curved sectional hugging the wall: a black curved macaroni brick (the same 4x4 piece as the wall, centred one stud
-# in from the wall's centre so it sits just inside it) + a straight 1x1 end along each wall, on the concrete coping
+# in from the wall's centre so it sits just inside it) + a straight 1x1 end along each wall, standing on the turf
 COUCH_I, COUCH_J = CI - 3, CJ - 3
 couch_arc = arc_cells(COUCH_I, COUCH_J, 4, 4)
 specials.append(dict(pid="48092", col="black", i=COUCH_I, j=COUCH_J, k=DECK, w=4, d=4, h=3, rot=1, origin="corner",
                      xz=None, cells=couch_arc))
 for (i, j) in couch_arc:
-    grid[i, j, 2] = "ltgray"; grid[i, j, DECK:] = ""; grid[i, j, DECK:DECK + 3] = "black"; spec[i, j, DECK:DECK + 3] = True
+    grid[i, j, 2] = "green"; grid[i, j, DECK:] = ""; grid[i, j, DECK:DECK + 3] = "black"; spec[i, j, DECK:DECK + 3] = True
 for (i, j) in [(COUCH_I, CJ + 1), (CI + 1, COUCH_J)]:
-    grid[i, j, 2] = "ltgray"; grid[i, j, DECK:] = ""; grid[i, j, DECK:DECK + 3] = "black"; protect[i, j, DECK:DECK + 3] = True
+    grid[i, j, 2] = "green"; grid[i, j, DECK:] = ""; grid[i, j, DECK:DECK + 3] = "black"; protect[i, j, DECK:DECK + 3] = True
 # pergola lounge: sofa against the wall, matte-black coffee table, two armchairs angled in
 add("3623", "black", ci(50.0), cj(-15.0), 1, 3, 1, 1); add("3623", "black", ci(50.0), cj(-15.0), 2, 3, 1, 1)
 add("3622", "black", ci(50.0), cj(-13.0), 1, 3, 1, 3)
