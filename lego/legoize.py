@@ -306,11 +306,12 @@ for t_j in range(pg_j0, pg_j1 + 1, 2):
     add("87079", "black", pg_i0 + 6, t_j, 13, 4, 2, 1, rot=0)
 
 DECK = 3            # lounge deck top (layer index of the first part above it)
-# pool loungers (head toward the street) + round side table between them
+# pool loungers (head toward the street) + round side table between them, set one stud in from the divider wall
+# and one stud back from the street wall so turf runs all the way round them
 for x in (-7.0, -3.6):
-    i = ci(x)
-    add("3710", "black", i, cj(-27.0), DECK, 1, 4, 1); cheese("black", i, cj(-27.0), DECK + 1, "-j")
-i, j = ci(-5.3), cj(-25.8)
+    i = ci(x) - 1
+    add("3710", "black", i, cj(-27.0) + 1, DECK, 1, 4, 1); cheese("black", i, cj(-27.0) + 1, DECK + 1, "-j")
+i, j = ci(-5.3) - 1, cj(-25.8) + 1
 add("6141", "black", i, j, DECK, 1, 1, 1); add("6141", "black", i, j, DECK + 1, 1, 1, 1)
 # lounge fire pit
 fire_bowl(CI - 1, CJ - 1, DECK)
