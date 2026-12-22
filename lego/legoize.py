@@ -211,14 +211,17 @@ grid[ds_i, 3:7, 1:6] = "white"; grid[ds_i, 3:7, 6:10] = ""
 grid[ds_i, 7, 1:7] = "white"; grid[ds_i, 7, 7] = "black"
 grid[ds_i, 8, 1:7] = "black"; grid[ds_i, 8, 7:10] = ""           # gate 1 plate below pillar caps
 grid[ds_i, 9, 1:7] = "white"; grid[ds_i, 9, 7] = "black"
-# 3) lounge gate (i = ci(-1.0), j = 7..10)
-lg_i = ci(-1.0)
+# 3) lounge gate, in line with the house's pool-side face (j = 7..10): its pillars voxelize across two studs, and on
+#    the outer one the house-side pillar stuck out a stud past the house corner, so the gate line takes the inner one
+lg_i = ci(-1.0) + 1
+for j in range(3, 11):                          # the old gate line becomes the edge of the lounge deck
+    grid[lg_i - 1, j, :] = grid[lg_i - 2, j, :]; protect[lg_i - 1, j, :] = False
 grid[lg_i, 7:11, 0] = "ltgray"
 grid[lg_i, 7, 1:8] = "white"; grid[lg_i, 7, 8] = "black"; protect[lg_i, 7, 1:9] = True
 grid[lg_i, 8:10, 1:3] = "ltgray"; grid[lg_i, 8:10, 3:8] = "black"; protect[lg_i, 8:10, 1:8] = True
 grid[lg_i, 10, 1:8] = "white"; grid[lg_i, 10, 8] = "black"; protect[lg_i, 10, 1:9] = True
-# the street-side pillar is a single 1x1 post: the 1.45 ft pillar voxelizes into a 2-stud block, so clear the extra stud
-grid[lg_i + 1, 7, 1:] = ""; grid[lg_i + 1, 7, 0] = grid[lg_i + 1, 6, 0]
+grid[lg_i, 10, 9:10] = ""                       # the house-side pillar stands clear of the front wall's top course
+grid[lg_i, 2, 1:8] = "white"                    # the taller lounge wall along the street runs up to the divider
 # stucco divider wall (front yard | lounge) from that pillar straight to the street wall; the 0.7 ft wall is too thin to voxelize
 grid[lg_i, 3:7, 1:8] = "white"; protect[lg_i, 3:7, 1:8] = True
 # 4) north side-yard gate & wall by the garage (j = 11, closing the gap to the north fence)
@@ -233,19 +236,14 @@ for i in range(ci(bh.POOL[0] - 1.2), ci(bh.POOL[2] + 1.2 - 0.01) + 1):
     for j in range(cj(bh.POOL[1] - 1.2), cj(bh.POOL[3] + 1.2 - 0.01) + 1):
         if grid[i, j, 0] == "green": grid[i, j, 0] = "ltgray"
 
-# the outdoor kitchen alcove runs all the way to the house's front wall (j = 10): along that wall a counter with
-# cupboards (same height and colour as the measured back counter) ends at a post out by the pool, which carries
-# the kitchen roof. The alcove's back wall (the living room's side wall) runs straight to the front wall.
+# the outdoor kitchen alcove runs all the way to the house's front wall (j = 10). The measured counter stays against
+# the back wall; between its end and the front wall is an open walk-through, with a post out by the pool (beside
+# the gate's house-side pillar) carrying the kitchen roof. The alcove's back wall runs straight to the front wall.
 KP_I, KF_J = ci(1.0), cj(-12.0)                        # post column (pool side), cupboard row (just inside the front wall)
 KB_I = ci(9.0) + 1                                     # alcove back wall
-counter_top = 5                                         # the back counter is ltgray layers 0..5
 for i in range(KP_I, KB_I):
     for j in (KF_J, KF_J + 1):
         grid[i, j, 0:2] = "ltgray"; grid[i, j, 2:10] = ""      # alcove paving, open up to the kitchen roof
-for i in range(KP_I + 1, KB_I):                         # cupboard run along the front wall
-    grid[i, KF_J, 1:counter_top + 1] = "ltgray"; protect[i, KF_J, 1:counter_top + 1] = True
-for i in range(KB_I - 2, KB_I):                         # back counter turns the corner to meet it
-    grid[i, KF_J + 1, 1:counter_top + 1] = "ltgray"; protect[i, KF_J + 1, 1:counter_top + 1] = True
 grid[KP_I, KF_J, 1:10] = "white"; protect[KP_I, KF_J, 1:10] = True                     # the post
 grid[KB_I, KF_J:KF_J + 2, 1:10] = "white"; protect[KB_I, KF_J:KF_J + 2, 1:10] = True   # back wall to the front
 # the dark-brown hood on the alcove side makes the wall cell beside it look enclosed, so hollowing used to punch
