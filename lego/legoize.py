@@ -233,11 +233,21 @@ for i in range(ci(bh.POOL[0] - 1.2), ci(bh.POOL[2] + 1.2 - 0.01) + 1):
     for j in range(cj(bh.POOL[1] - 1.2), cj(bh.POOL[3] + 1.2 - 0.01) + 1):
         if grid[i, j, 0] == "green": grid[i, j, 0] = "ltgray"
 
-# the house's street corner by the outdoor kitchen: the 3.5 ft solid strip between the kitchen alcove and the
-# street hollowed out into a 1-stud corridor, and the alcove's back wall stopped short of the front wall.
-# Fill the strip and run the back wall (the living room's side wall) straight to the front, up to the low roof.
-grid[ci(1.0):ci(9.0) + 2, cj(-12.0), 1:10] = "white"; protect[ci(1.0):ci(9.0) + 2, cj(-12.0), 1:10] = True
-grid[ci(9.0) + 1, cj(-12.0) + 1, 1:10] = "white"; protect[ci(9.0) + 1, cj(-12.0) + 1, 1:10] = True
+# the outdoor kitchen alcove runs all the way to the house's front wall (j = 10): along that wall a counter with
+# cupboards (same height and colour as the measured back counter) ends at a post out by the pool, which carries
+# the kitchen roof. The alcove's back wall (the living room's side wall) runs straight to the front wall.
+KP_I, KF_J = ci(1.0), cj(-12.0)                        # post column (pool side), cupboard row (just inside the front wall)
+KB_I = ci(9.0) + 1                                     # alcove back wall
+counter_top = 5                                         # the back counter is ltgray layers 0..5
+for i in range(KP_I, KB_I):
+    for j in (KF_J, KF_J + 1):
+        grid[i, j, 0:2] = "ltgray"; grid[i, j, 2:10] = ""      # alcove paving, open up to the kitchen roof
+for i in range(KP_I + 1, KB_I):                         # cupboard run along the front wall
+    grid[i, KF_J, 1:counter_top + 1] = "ltgray"; protect[i, KF_J, 1:counter_top + 1] = True
+for i in range(KB_I - 2, KB_I):                         # back counter turns the corner to meet it
+    grid[i, KF_J + 1, 1:counter_top + 1] = "ltgray"; protect[i, KF_J + 1, 1:counter_top + 1] = True
+grid[KP_I, KF_J, 1:10] = "white"; protect[KP_I, KF_J, 1:10] = True                     # the post
+grid[KB_I, KF_J:KF_J + 2, 1:10] = "white"; protect[KB_I, KF_J:KF_J + 2, 1:10] = True   # back wall to the front
 # the dark-brown hood on the alcove side makes the wall cell beside it look enclosed, so hollowing used to punch
 # a 3-plate hole through the living room wall at j = 16: keep that wall solid
 protect[ci(9.0) + 1, cj(-1.0), 7:10] = True
