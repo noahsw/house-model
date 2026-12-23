@@ -367,12 +367,12 @@ for i in range(2, lg_i):
 for j in range(sj0 - 1, sj0 + 6):
     if grid[2, j, 2] == "green": grid[2, j, 1] = "green"; grid[2, j, 2] = ""
 DECK = 2            # lounge deck top (layer index of the first part above it)
-# pool loungers (head toward the street) + round side table between them, set one stud in from the divider wall
-# and one stud back from the street wall so turf runs all the way round them
+# pool loungers (head toward the street) + round side table between them, in the middle of the lounge turf with
+# room to walk between them and the curved couch
 for x in (-7.0, -3.6):
-    i = ci(x) - 1
-    add("3710", "black", i, cj(-27.0) + 1, DECK, 1, 4, 1); cheese("black", i, cj(-27.0) + 1, DECK + 1, "-j")
-i, j = ci(-5.3) - 1, cj(-25.8) + 1
+    i = ci(x) + 1
+    add("3710", "black", i, cj(-27.0) + 2, DECK, 1, 4, 1); cheese("black", i, cj(-27.0) + 2, DECK + 1, "-j")
+i, j = ci(-5.3) + 1, cj(-25.8) + 2
 add("6141", "black", i, j, DECK, 1, 1, 1); add("6141", "black", i, j, DECK + 1, 1, 1, 1)
 # lounge fire pit
 fire_bowl(CI - 1, CJ - 1, DECK)
