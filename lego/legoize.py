@@ -38,7 +38,7 @@ COL = {  # key: (LDraw code, hex, opacity)
     "nougat": (84, "#aa7d55", 1), "ltgray": (71, "#a0a5a9", 1), "dkgray": (72, "#6c6e68", 1),
     "green": (2, "#237841", 1), "azure": (322, "#36aebf", 1), "blue": (272, "#0a3463", 1),
     "tblack": (40, "#635f52", 0.72), "tclear": (47, "#fcfcfc", 0.45), "torange": (57, "#f08f1c", 0.8),
-    "tred": (36, "#c91a09", 0.75),
+    "tred": (36, "#c91a09", 0.75), "rbrown": (70, "#582a12", 1),
 }
 TRANS = {"tblack", "tclear", "torange", "tred"}
 
@@ -101,14 +101,12 @@ print("voxelized")
 
 # ------------------------------------------------------------------ hand fixes
 protect = np.zeros(grid.shape, bool)
-# spa: 3x3 water one plate below a 1-stud gray rim that is level with the deck (top of layer 2)
+# spa: a 1-stud gray rim one plate above the pool's coping (level with the lounge turf), 3x3 water one plate below it
 si0, sj0 = ci(bh.SPA[0]) + 1, cj(bh.SPA[1])
 grid[si0 - 1:si0 + 4, sj0 - 1:sj0 + 4, 1:] = ""
-grid[si0 - 1:si0 + 4, sj0 - 1:sj0 + 4, 0] = "ltgray"
-grid[si0 - 1:si0 + 4, sj0 - 1:sj0 + 4, 1:3] = "ltgray"
+grid[si0 - 1:si0 + 4, sj0 - 1:sj0 + 4, 0:2] = "ltgray"
 grid[si0:si0 + 3, sj0:sj0 + 3, 0] = "azure"
-grid[si0:si0 + 3, sj0:sj0 + 3, 1] = "azure"
-grid[si0:si0 + 3, sj0:sj0 + 3, 2] = ""
+grid[si0:si0 + 3, sj0:sj0 + 3, 1] = ""
 
 # curved corner wall: real curved "macaroni" bricks (4x4, 1 stud thick) centred on a stud corner near the fire pit
 CI, CJ = 5, 6                    # curve centre (stud-grid corner); straight walls continue from i=1 and j=2
@@ -121,10 +119,13 @@ for i in range(1, CI):
             grid[i, j, 1] = "ltgray"
             grid[i, j, 2] = "green"                            # lounge turf (the curved couch stands on it)
         elif r < 4.2: band.add((i, j))
-def arc_cells(i, j, w, d):
+def arc_centre(i, j, w, d, rot=1):
+    """The footprint corner a 4x4 curved "macaroni" piece is centred on, for its LDraw rotation (R_[rot])."""
+    return {0: (i, j + d), 1: (i + w, j + d), 2: (i + w, j), 3: (i, j)}[rot]
+def arc_cells(i, j, w, d, rot=1):
     """Studs under a 4x4 curved "macaroni" piece whose footprint starts at (i, j): the 1-stud ring around the
-    footprint's far corner (where the curve is centred), the same band the corner wall uses."""
-    ci_, cj_ = i + w, j + d
+    footprint corner the curve is centred on, the same band the corner walls use."""
+    ci_, cj_ = arc_centre(i, j, w, d, rot)
     return sorted((a, b) for a in range(i, i + w) for b in range(j, j + d)
                   if 2.95 <= math.hypot(a + .5 - ci_, b + .5 - cj_) < 4.2)
 for i in range(0, CI + 3):
@@ -211,14 +212,24 @@ grid[ds_i, 3:7, 1:6] = "white"; grid[ds_i, 3:7, 6:10] = ""
 grid[ds_i, 7, 1:7] = "white"; grid[ds_i, 7, 7] = "black"
 grid[ds_i, 8, 1:7] = "black"; grid[ds_i, 8, 7:10] = ""           # gate 1 plate below pillar caps
 grid[ds_i, 9, 1:7] = "white"; grid[ds_i, 9, 7] = "black"
-# 3) lounge gate (i = ci(-1.0), j = 7..10)
-lg_i = ci(-1.0)
+# 3) lounge gate (j = 7..10), in line with the outdoor kitchen's counter, so its house-side pillar is
+#    offset from the kitchen roof post instead of standing beside it. Between the old gate line and the new one the
+#    pool yard opens up: the kitchen walk-through leads out past the roof post onto turf.
+old_i = ci(-1.0)                                # where build_house.py has the gate; voxelizes across old_i and old_i + 1
+lg_i = ci(bh.KX - bh.OUT_D)                     # the counter's pool-side face
+for j in range(3, 11):                          # the old gate line's outer stud becomes the edge of the lounge deck
+    grid[old_i, j, :] = grid[old_i - 1, j, :]; protect[old_i, j, :] = False
+for i in range(old_i + 1, lg_i):
+    for j in range(3, 10):                      # pool-yard turf where the gate and the front yard were
+        grid[i, j, 0] = "green"; grid[i, j, 1:] = ""; protect[i, j, :] = False
+    grid[i, 10, 0:2] = "ltgray"; grid[i, 10, 2:10] = ""; protect[i, 10, :10] = False   # walk-through under the eave
+    grid[i, 2, 1:8] = "white"                   # the taller lounge wall along the street runs on to the divider
 grid[lg_i, 7:11, 0] = "ltgray"
 grid[lg_i, 7, 1:8] = "white"; grid[lg_i, 7, 8] = "black"; protect[lg_i, 7, 1:9] = True
 grid[lg_i, 8:10, 1:3] = "ltgray"; grid[lg_i, 8:10, 3:8] = "black"; protect[lg_i, 8:10, 1:8] = True
 grid[lg_i, 10, 1:8] = "white"; grid[lg_i, 10, 8] = "black"; protect[lg_i, 10, 1:9] = True
-# the street-side pillar is a single 1x1 post: the 1.45 ft pillar voxelizes into a 2-stud block, so clear the extra stud
-grid[lg_i + 1, 7, 1:] = ""; grid[lg_i + 1, 7, 0] = grid[lg_i + 1, 6, 0]
+grid[lg_i, 10, 9:10] = ""                       # the house-side pillar stands clear of the front wall's top course
+grid[lg_i, 2, 1:8] = "white"                    # the taller lounge wall along the street runs up to the divider
 # stucco divider wall (front yard | lounge) from that pillar straight to the street wall; the 0.7 ft wall is too thin to voxelize
 grid[lg_i, 3:7, 1:8] = "white"; protect[lg_i, 3:7, 1:8] = True
 # 4) north side-yard gate & wall by the garage (j = 11, closing the gap to the north fence)
@@ -233,11 +244,16 @@ for i in range(ci(bh.POOL[0] - 1.2), ci(bh.POOL[2] + 1.2 - 0.01) + 1):
     for j in range(cj(bh.POOL[1] - 1.2), cj(bh.POOL[3] + 1.2 - 0.01) + 1):
         if grid[i, j, 0] == "green": grid[i, j, 0] = "ltgray"
 
-# the house's street corner by the outdoor kitchen: the 3.5 ft solid strip between the kitchen alcove and the
-# street hollowed out into a 1-stud corridor, and the alcove's back wall stopped short of the front wall.
-# Fill the strip and run the back wall (the living room's side wall) straight to the front, up to the low roof.
-grid[ci(1.0):ci(9.0) + 2, cj(-12.0), 1:10] = "white"; protect[ci(1.0):ci(9.0) + 2, cj(-12.0), 1:10] = True
-grid[ci(9.0) + 1, cj(-12.0) + 1, 1:10] = "white"; protect[ci(9.0) + 1, cj(-12.0) + 1, 1:10] = True
+# the outdoor kitchen alcove runs all the way to the house's front wall (j = 10). The measured counter stays against
+# the back wall; between its end and the front wall is an open walk-through, with a post out by the pool (beside
+# the gate's house-side pillar) carrying the kitchen roof. The alcove's back wall runs straight to the front wall.
+KP_I, KF_J = ci(1.0), cj(-12.0)                        # post column (pool side), cupboard row (just inside the front wall)
+KB_I = ci(9.0) + 1                                     # alcove back wall
+for i in range(KP_I, KB_I):
+    for j in (KF_J, KF_J + 1):
+        grid[i, j, 0:2] = "ltgray"; grid[i, j, 2:10] = ""      # alcove paving, open up to the kitchen roof
+grid[KP_I, KF_J, 1:10] = "white"; protect[KP_I, KF_J, 1:10] = True                     # the post
+grid[KB_I, KF_J:KF_J + 2, 1:10] = "white"; protect[KB_I, KF_J:KF_J + 2, 1:10] = True   # back wall to the front
 # the dark-brown hood on the alcove side makes the wall cell beside it look enclosed, so hollowing used to punch
 # a 3-plate hole through the living room wall at j = 16: keep that wall solid
 protect[ci(9.0) + 1, cj(-1.0), 7:10] = True
@@ -311,13 +327,52 @@ for t_j in range(pg_j0, pg_j1 + 1, 2):
     add("3068b", "black", pg_i0 + 4, t_j, 13, 2, 2, 1, rot=0)
     add("87079", "black", pg_i0 + 6, t_j, 13, 4, 2, 1, rot=0)
 
-DECK = 3            # lounge deck top (layer index of the first part above it)
-# pool loungers (head toward the street) + round side table between them, set one stud in from the divider wall
-# and one stud back from the street wall so turf runs all the way round them
+# the lounge's other street corner, by the outdoor kitchen and the gate: curved like the fire-pit corner (the same
+# 7-plate macaroni stack). Outside the curve, where the divider wall met the street wall, is a dirt bed with two
+# ~10 ft palms that reaches a stud into the front lawn; the lawn's 5-plate street wall runs on to meet the curve
+LCI, LCJ = lg_i - 3, 6           # curve centre (stud-grid corner); straight walls continue along j = 2 and i = lg_i
+lounge_band, palm_bed = [], [(lg_i + 1, 3), (lg_i + 1, 4)]
+for i in range(LCI, LCI + 4):
+    for j in range(LCJ - 4, LCJ):
+        r = math.hypot(i + .5 - LCI, j + .5 - LCJ)
+        grid[i, j, 1:10] = ""; grid[i, j, 0] = "ltgray"; protect[i, j, :10] = False
+        if 2.95 <= r < 4.2: lounge_band.append((i, j))
+        elif r >= 4.2:
+            if j == 2: grid[i, j, 1:6] = "white"                   # the front lawn's street wall, up to the curve
+            else: palm_bed.append((i, j))
+for k_, pid_ in ((1, "48092"), (4, "48092"), (7, "27507")):
+    h_ = 3 if pid_ == "48092" else 1
+    specials.append(dict(pid=pid_, col="white", i=LCI, j=LCJ - 4, k=k_, w=4, d=4, h=h_, rot=0, origin="corner",
+                         xz=None, cells=sorted(lounge_band)))
+    for (i, j) in lounge_band: grid[i, j, k_:k_ + h_] = "white"; spec[i, j, k_:k_ + h_] = True
+for (i, j) in palm_bed: grid[i, j, 0] = "dkbrown"; grid[i, j, 1:10] = ""; protect[i, j, :10] = False
+def palm(i, j, extra=0, turn=0):
+    """A ~10 ft palm: three reddish-brown 1x1 round bricks (plus `extra` round plates), two green 6x5 leaf
+    plates crossed at 90 degrees with a 1x1 round plate between them. 12-13 plates = 9.6-10.4 ft."""
+    for t in range(3): add("3062b", "rbrown", i, j, 1 + 3 * t, 1, 1, 3)
+    k_ = 10
+    for t in range(extra): add("6141", "rbrown", i, j, k_, 1, 1, 1); k_ += 1
+    add("2417", "green", i, j, k_, 1, 1, 1, rot=turn, xz=((i + .5) * 20, (j + .5) * 20))
+    add("6141", "green", i, j, k_ + 1, 1, 1, 1)
+    add("2417", "green", i, j, k_ + 2, 1, 1, 1, rot=(turn + 1) % 4, xz=((i + .5) * 20, (j + .5) * 20))
+palm(lg_i, 3, extra=1)
+palm(lg_i + 1, 4, turn=2)
+# the raised lounge is one turf area, a single plate above the pool yard (level with the spa rim and the kitchen floor):
+# the old deck, its step border, the strip where the gate used to stand and the turf along the pool's street-side
+# wall beside the spa all sit on that one level
+for i in range(2, lg_i):
+    for j in range(3, 11):
+        if grid[i, j, 1] == "white" or spec[i, j, 0:4].any(): continue
+        grid[i, j, 0] = "ltgray"; grid[i, j, 1] = "green"; grid[i, j, 2:4] = ""; protect[i, j, 0:4] = False
+for j in range(sj0 - 1, sj0 + 6):
+    if grid[2, j, 2] == "green": grid[2, j, 1] = "green"; grid[2, j, 2] = ""
+DECK = 2            # lounge deck top (layer index of the first part above it)
+# pool loungers (head toward the street) + round side table between them, in the middle of the lounge turf with
+# room to walk between them and the curved couch
 for x in (-7.0, -3.6):
-    i = ci(x) - 1
-    add("3710", "black", i, cj(-27.0) + 1, DECK, 1, 4, 1); cheese("black", i, cj(-27.0) + 1, DECK + 1, "-j")
-i, j = ci(-5.3) - 1, cj(-25.8) + 1
+    i = ci(x) + 1
+    add("3710", "black", i, cj(-27.0) + 2, DECK, 1, 4, 1); cheese("black", i, cj(-27.0) + 2, DECK + 1, "-j")
+i, j = ci(-5.3) + 1, cj(-25.8) + 2
 add("6141", "black", i, j, DECK, 1, 1, 1); add("6141", "black", i, j, DECK + 1, 1, 1, 1)
 # lounge fire pit
 fire_bowl(CI - 1, CJ - 1, DECK)
@@ -334,9 +389,9 @@ couch_arc = arc_cells(COUCH_I, COUCH_J, 4, 4)
 specials.append(dict(pid="48092", col="black", i=COUCH_I, j=COUCH_J, k=DECK, w=4, d=4, h=3, rot=1, origin="corner",
                      xz=None, cells=couch_arc))
 for (i, j) in couch_arc:
-    grid[i, j, 2] = "green"; grid[i, j, DECK:] = ""; grid[i, j, DECK:DECK + 3] = "black"; spec[i, j, DECK:DECK + 3] = True
+    grid[i, j, DECK - 1] = "green"; grid[i, j, DECK:] = ""; grid[i, j, DECK:DECK + 3] = "black"; spec[i, j, DECK:DECK + 3] = True
 for (i, j) in [(COUCH_I, CJ + 1), (CI + 1, COUCH_J)]:
-    grid[i, j, 2] = "green"; grid[i, j, DECK:] = ""; grid[i, j, DECK:DECK + 3] = "black"; protect[i, j, DECK:DECK + 3] = True
+    grid[i, j, DECK - 1] = "green"; grid[i, j, DECK:] = ""; grid[i, j, DECK:DECK + 3] = "black"; protect[i, j, DECK:DECK + 3] = True
 # pergola lounge: sofa against the wall, matte-black coffee table, two armchairs angled in
 add("3623", "black", ci(50.0), cj(-15.0), 1, 3, 1, 1); add("3623", "black", ci(50.0), cj(-15.0), 2, 3, 1, 1)
 add("3622", "black", ci(50.0), cj(-13.0), 1, 3, 1, 3)
@@ -1090,7 +1145,7 @@ def build():
         if "y" in s: Y = s["y"]           # pin-mounted wheels sit at their pin's height, not on a layer
         kind = "slope" if s["pid"] in SLOPE_PIDS else ("tile" if s["pid"] in TILE_PIDS else ("hinge" if s["pid"] == "3937" else "special"))
         if s.get("xz") is not None: X_, Z_ = s["xz"]
-        elif s["origin"] == "corner": X_, Z_ = (s["i"] + s["w"]) * 20, (s["j"] + s["d"]) * 20
+        elif s["origin"] == "corner": X_, Z_ = (v_ * 20 for v_ in arc_centre(s["i"], s["j"], s["w"], s["d"], s["rot"]))
         else: X_, Z_ = (s["i"] + s["w"] / 2) * 20, (s["j"] + s["d"] / 2) * 20
         placed.append((s["pid"], s["col"], X_, Y, Z_, s["rot"], s["k"], s["h"],
                        s["i"], s["j"], s["w"], s["d"], kind))
@@ -1103,8 +1158,8 @@ def build():
     # ------------------------------------------------------------------ checks: floating parts / connectivity
     def studs_up(kind): return kind not in ("tile", "slope", "hinge")
     def part_cells(p):
-        pid, _, _, _, _, _, _, _, i, j, w, d, _ = p
-        if pid in ("48092", "27507"): return arc_cells(i, j, w, d)
+        pid, _, _, _, _, rot, _, _, i, j, w, d, _ = p
+        if pid in ("48092", "27507"): return arc_cells(i, j, w, d, rot)
         return [(a, b) for a in range(i, i + w) for b in range(j, j + d)]
 
     occ = {}
@@ -1213,7 +1268,7 @@ if ROOF_STYLE == "courses":
     top_occ = set()
     for p in placed:
         if p[12] == "base": continue
-        cells_ = arc_cells(p[8], p[9], p[10], p[11]) if p[0] in ("48092", "27507") else [(a_, b_) for a_ in range(p[8], p[8] + p[10]) for b_ in range(p[9], p[9] + p[11])]
+        cells_ = arc_cells(p[8], p[9], p[10], p[11], p[5]) if p[0] in ("48092", "27507") else [(a_, b_) for a_ in range(p[8], p[8] + p[10]) for b_ in range(p[9], p[9] + p[11])]
         top_occ |= {(a_, b_, z) for a_, b_ in cells_ for z in range(p[6], p[6] + p[7])}
     bare = [(a_, b_, p[6] + p[7] - 1) for p in placed if p[1] == "black" and p[12] not in ("tile", "slope", "base")
             for a_ in range(p[8], p[8] + p[10]) for b_ in range(p[9], p[9] + p[11])
@@ -1223,7 +1278,7 @@ if ROOF_STYLE == "courses":
         add("3070b", "black", a_, b_, z + 1, 1, 1, 1)
     if bare:
         parts, placed, floating, adj = build()
-        assert not floating
+        assert not floating, sorted(set((f[0], f[1], f[8], f[9], f[6]) for f in floating))
 print("section joints through studs (must be none):", len(seam_contacts))
 print(f"parts: {len(placed)} ({len(parts)} merged + {len(specials)} special + 2 baseplates); not attached to the base: {len(floating)}")
 
@@ -1319,10 +1374,12 @@ NAMES = {"3937": "Hinge Brick 1x2 Base", "3938": "Hinge Brick 1x2 Top Plate", "3
          "2412b": "Tile 1x2 grille", "3811": "Baseplate 32x32", "48092": "Brick round corner 4x4 macaroni wide",
          "27507": "Tile round corner 4x4 macaroni wide",
          "30363": "Slope 18 4x2", "61678": "Slope curved 4x1",
+         "2417": "Plant leaves 6x5",
          "4600": "Plate 2x2 with 2 wheel pins", "4624": "Wheel rim 6.4x8", "3641": "Tyre 6/50x8 offset tread"}
 CNAME = {"white": "White", "black": "Black", "dkbrown": "Dark Brown", "nougat": "Medium Nougat", "ltgray": "Light Bluish Gray",
          "dkgray": "Dark Bluish Gray", "green": "Green", "azure": "Medium Azure", "blue": "Dark Blue", "tblack": "Trans-Black",
-         "tclear": "Trans-Clear", "torange": "Trans-Orange", "tred": "Trans-Red"}
+         "tclear": "Trans-Clear", "torange": "Trans-Orange", "tred": "Trans-Red",
+         "rbrown": "Reddish Brown"}
 
 
 def pose(n, up_deg=0.0, roof_deg=0.0):
@@ -1363,7 +1420,8 @@ def ldr_text(up_deg=0.0, roof_deg=0.0):
 BRICKLINK_ID = {"4032a": "4032", "3062b": "3062", "4589": "4589b",
                 "3068b": "3068", "3069b": "3069", "3070b": "3070", "6141": "4073"}
 BL_COLOR = {"white": 1, "black": 11, "dkbrown": 120, "nougat": 150, "ltgray": 86, "dkgray": 85,
-            "green": 6, "azure": 156, "blue": 63, "tblack": 251, "tclear": 12, "torange": 98, "tred": 17}
+            "green": 6, "azure": 156, "blue": 63, "tblack": 251, "tclear": 12, "torange": 98, "tred": 17,
+            "rbrown": 88}
 cnt = Counter((p[0], p[1]) for p in placed)
 
 

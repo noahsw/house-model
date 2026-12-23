@@ -72,7 +72,7 @@ def test_every_build_step_is_connected(L):
     Parts connect stud to stud, except wheels and tyres, which hang on a plate's wheel pins (L.pin_links)."""
     def cells_of(p):
         if p[0] in ("48092", "27507"):
-            return L.arc_cells(p[8], p[9], p[10], p[11])
+            return L.arc_cells(p[8], p[9], p[10], p[11], p[5])
         return [(a, b) for a in range(p[8], p[8] + p[10]) for b in range(p[9], p[9] + p[11])]
 
     for s in sorted(set(L.part_steps)):
