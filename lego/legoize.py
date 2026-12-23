@@ -257,6 +257,14 @@ grid[KB_I, KF_J:KF_J + 2, 1:10] = "white"; protect[KB_I, KF_J:KF_J + 2, 1:10] = 
 # the dark-brown hood on the alcove side makes the wall cell beside it look enclosed, so hollowing used to punch
 # a 3-plate hole through the living room wall at j = 16: keep that wall solid
 protect[ci(9.0) + 1, cj(-1.0), 7:10] = True
+# the alcove's back wall (the living room's pool-side wall) stands one stud further toward the pool, in line with
+# the corner of the house's front wall, so no stub of front wall sticks out past it. The counter in front of it
+# is one stud deep (2 ft; the measured counter is 2 ft 8 in) and the living room gains that stud
+KW_I = KB_I - 1
+for j in range(KF_J, KF_J + 7):
+    grid[KW_I, j, 1:10] = grid[KB_I, j, 1:10]; protect[KW_I, j, 1:10] = protect[KB_I, j, 1:10]
+    grid[KB_I, j, 0:10] = grid[KB_I + 1, j, 0:10]; protect[KB_I, j, 0:10] = False
+protect[KW_I, KF_J + 7, 1:10] = True      # keep the corner where it meets the alcove's back wall solid
 
 # outdoor kitchen appliance fronts & NW patio BBQ cabinet doors (black fronts under smooth ltgray countertops)
 kx_i = ci(bh.KX - bh.MID_D + 0.5)
