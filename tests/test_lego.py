@@ -67,6 +67,14 @@ def test_viewer_data_matches_the_model(L):
     assert drawn == expected, "lego/model.json is stale: run .venv/bin/python lego/build_viewer.py"
 
 
+def test_viewer_has_a_colour_for_every_part(L):
+    """The 3D viewer builds a material per colour from model.json; a part whose colour isn't in that table stops
+    the whole page loading ("The 3D model couldn't load")."""
+    data = json.loads(_read("model.json"))
+    used = {k.split("|")[1] for k in data["inst"]}
+    assert used <= set(data["colors"]), f"model.json has parts in colours it has no material for: {sorted(used - set(data['colors']))}"
+
+
 def test_every_build_step_is_connected(L):
     """At every STEP in house.ldr (and position of the viewer slider), no placed part floats in mid-air.
     Parts connect stud to stud, except wheels and tyres, which hang on a plate's wheel pins (L.pin_links)."""
